@@ -11,6 +11,10 @@ const app = express();
 
 app.use(cors());
 app.use(express.json());
+app.get('/sw.js', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+  res.sendFile(path.join(__dirname, 'public', 'sw.js'));
+});
 app.use(express.static(path.join(__dirname, 'public'), {
   maxAge: '1h',
   etag: true
@@ -145,6 +149,19 @@ app.post('/api/finance/weekly-reset', async (req, res) => {
     if (!chatId) return res.status(401).json({ error: 'Missing chatId' });
 
     const result = await financeService.resetWeeklyProgress(chatId);
+    res.json({ success: true, ...result });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Reset hủ tháng thủ công (Trả nợ về 3tr, Tiết kiệm về 0/550k, giữ nguyên Tổng tiền)
+app.post('/api/finance/monthly-reset', async (req, res) => {
+  try {
+    const { chatId } = req.body;
+    if (!chatId) return res.status(401).json({ error: 'Missing chatId' });
+
+    const result = await financeService.resetMonthlyFunds(chatId);
     res.json({ success: true, ...result });
   } catch (err) {
     res.status(500).json({ error: err.message });

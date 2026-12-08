@@ -79,22 +79,28 @@ function isAmountString(str) {
   return /^\d+(\.\d+)?(k|tr|trieu|triệu|m|b|ty|tỷ)?$/i.test(s) || /^\d{1,3}(\.\d{3})+$/.test(s);
 }
 
-// Chuẩn hóa và nhận diện các tag chính: Tiêu dùng, Tiết kiệm, Phát sinh, Trả nợ
+// Chuẩn hóa và nhận diện 4 hủ chuẩn: Ăn uống, Lặt vặt, Trả nợ, Tiết kiệm
 function normalizeTag(str) {
   if (!str) return null;
-  const clean = str.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); // bỏ dấu tiếng Việt để so sánh
-  
-  if (clean === 'tieu dung' || clean === 'td' || clean === 'tieu' || clean === 'chi tieu' || clean === 'spending') {
-    return 'Tiêu dùng';
+  const clean = removeVietnameseTones(str);
+
+  if (
+    clean === 'an uong' || clean === 'anuong' || clean === 'an' || clean === 'au' ||
+    clean === 'tieu dung' || clean === 'td' || clean === 'tieu' || clean === 'chi tieu' || clean === 'spending'
+  ) {
+    return 'Ăn uống';
   }
-  if (clean === 'tiet kiem' || clean === 'tk' || clean === 'tiet' || clean === 'saving') {
-    return 'Tiết kiệm';
-  }
-  if (clean === 'phat sinh' || clean === 'ps' || clean === 'phat' || clean === 'extra') {
-    return 'Phát sinh';
+  if (
+    clean === 'lat vat' || clean === 'latvat' || clean === 'lv' ||
+    clean === 'phat sinh' || clean === 'ps' || clean === 'phat' || clean === 'extra'
+  ) {
+    return 'Lặt vặt';
   }
   if (clean === 'tra no' || clean === 'trano' || clean === 'no' || clean === 'debt' || clean === 'tra') {
     return 'Trả nợ';
+  }
+  if (clean === 'tiet kiem' || clean === 'tk' || clean === 'tiet' || clean === 'saving' || clean === 'savings') {
+    return 'Tiết kiệm';
   }
   return null;
 }
@@ -214,40 +220,50 @@ function parseFinanceMessage(text) {
     descParts.push(part);
   }
 
-  // 3. Quy tắc nhận diện quỹ khi không có tag:
-  // - Chứa từ khóa ăn, uống, cơm, phở, bún... -> Quỹ Tiêu dùng
-  // - Chứa từ khóa xăng, giặt đồ, bánh, gửi xe, sửa xe... -> Quỹ Phát sinh
-  // - Nếu không có từ khóa: '+' vào Tiết kiệm, '-' vào Tiêu dùng
+  // 3. Quy tắc nhận diện hủ khi không có tag:
+  // - Ăn, uống, cơm, phở, bún, nước... -> Ăn uống
+  // - Xăng, giặt đồ, bánh, gửi xe, lặt vặt... -> Lặt vặt
+  // - Trả nợ, trả góp... -> Trả nợ
+  // - Mặc định: '+' vào Tiết kiệm, '-' vào Ăn uống
   let fundName = matchedFund;
+  const rawDesc = descParts.join(' ').toLowerCase();
+  const cleanDesc = removeVietnameseTones(rawDesc);
+
   if (!fundName) {
-    const rawDesc = descParts.join(' ').toLowerCase();
-    const cleanDesc = removeVietnameseTones(rawDesc);
+    const isDebt = /\b(tra no|dong no|tra gop)\b/i.test(cleanDesc);
+    const isMisc = /\b(xang|giat|giat do|banh|gui xe|sua xe|nhot|do xang|lat vat|mua do)\b/i.test(cleanDesc);
+    const isFood = /\b(an|uong|com|pho|bun|nuoc|cafe|cf|tra|mi)\b/i.test(cleanDesc);
 
-    // Từ khóa Phát sinh: xăng, giặt đồ, bánh...
-    const isExtra = /\b(xang|giat|giat do|banh|gui xe|sua xe|nhot|do xang)\b/i.test(cleanDesc);
-
-    // Từ khóa Tiêu dùng: ăn, uống, cơm, phở, bún, nước...
-    const isSpending = /\b(an|uong|com|pho|bun|nuoc|cafe|cf|tra)\b/i.test(cleanDesc);
-
-    if (isExtra && !isSpending) {
-      fundName = 'Phát sinh';
-    } else if (isSpending && !isExtra) {
-      fundName = 'Tiêu dùng';
-    } else if (isSpending && isExtra) {
-      // Khi có cả ăn và bánh: bánh được xếp vào quỹ Phát sinh theo yêu cầu người dùng
-      fundName = cleanDesc.includes('banh') ? 'Phát sinh' : 'Tiêu dùng';
+    if (isDebt) {
+      fundName = 'Trả nợ';
+    } else if (isMisc && !isFood) {
+      fundName = 'Lặt vặt';
+    } else if (isFood && !isMisc) {
+      fundName = 'Ăn uống';
+    } else if (isFood && isMisc) {
+      fundName = cleanDesc.includes('banh') ? 'Lặt vặt' : 'Ăn uống';
     } else {
-      fundName = (type === 'income') ? 'Tiết kiệm' : 'Tiêu dùng';
+      fundName = (type === 'income') ? 'Tiết kiệm' : 'Ăn uống';
+    }
+  }
+
+  // Với Trả nợ: thao tác trả nợ sẽ làm giảm hủ nợ và giảm tổng tiền (trừ khi ghi rõ vay/mượn thêm)
+  if (fundName === 'Trả nợ' && type === 'income') {
+    const isBorrowMore = /\b(vay|muon|no them|vay them)\b/i.test(cleanDesc);
+    if (!isBorrowMore) {
+      type = 'expense';
     }
   }
 
   // 4. Nội dung (Description)
   let description = descParts.join(', ').trim();
   if (!description) {
-    if (matchedFund) {
-      description = (type === 'income' ? 'Thu nhập ' : 'Chi tiêu ') + matchedFund;
+    if (fundName === 'Trả nợ' && type === 'expense') {
+      description = 'Trả nợ';
+    } else if (matchedFund) {
+      description = (type === 'income' ? 'Nạp ' : 'Chi ') + matchedFund;
     } else {
-      description = (type === 'income' ? 'Cộng tiền tiết kiệm' : 'Chi tiêu tiêu dùng');
+      description = (type === 'income' ? 'Nạp tiết kiệm' : 'Chi ăn uống');
     }
   }
 

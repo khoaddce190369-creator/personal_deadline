@@ -49,15 +49,14 @@ bot.on('message', async (msg) => {
           '📌 **1. QUẢN LÝ DEADLINE:**\n' +
           '`Nội dung, giờ/phút/ngày/tháng, trước bao lâu`\n' +
           'VD: `Họp team, 15/30, 30p`\n\n' +
-          '💰 **2. QUẢN LÝ 4 QUỸ TIỀN BẠC:**\n' +
-          '• `Tiêu dùng` (300k/tuần, ăn uống, dư chuyển Tiết kiệm)\n' +
-          '• `Phát sinh` (200k/tuần, giặt đồ, xăng xe, lặt vặt, dư chuyển Tiết kiệm)\n' +
-          '• `Trả nợ` (-700k/tháng)\n' +
-          '• `Tiết kiệm` (Tích lũy, nhận tiền nạp & tiền dư)\n\n' +
+          '💰 **2. QUẢN LÝ 4 HỦ TIỀN BẠC:**\n' +
+          '• `Ăn uống` (350k/tuần)\n' +
+          '• `Lặt vặt` (150k/tuần: giặt đồ, xăng, lặt vặt)\n' +
+          '• `Trả nợ` (3.000.000 đ/tháng)\n' +
+          '• `Tiết kiệm` (Mục tiêu 550k/tháng)\n\n' +
           'Cú pháp: `+/-số tiền, tag, nội dung, thời gian`\n' +
-          'VD: `-50k, tiêu dùng, ăn trưa, 12/00`\n' +
-          '*(Nếu không ghi tag: "-" tự vào Tiêu dùng, "+" tự vào Tiết kiệm)*\n\n' +
-          '🌐 Xem web: gõ `/web` | 📊 Tài chính: gõ `/finance` | ❓ Hướng dẫn: nhắn `?`',
+          'VD: `-50k, ăn uống, cơm trưa` | `-30k, xăng` | `+200k, tiết kiệm`\n\n' +
+          '🌐 Xem app: gõ `/web` | 📊 Tài chính: gõ `/finance` | ❓ Hướng dẫn: nhắn `?`',
           { parse_mode: 'Markdown' }
         );
       } else {
@@ -86,37 +85,24 @@ bot.on('message', async (msg) => {
     if (trimmedText === '?' || lowerText === '/start' || lowerText === '/help') {
       return bot.sendMessage(
         chatId,
-        `📖 **BẢNG HƯỚNG DẪN GIAO TIẾP VỚI BOT**\n\n` +
-        `💰 **1. QUẢN LÝ TÀI CHÍNH (4 QUỸ)**\n` +
+        `📖 **HƯỚNG DẪN NHANH**\n\n` +
+        `💰 **1. TÀI CHÍNH (4 HỦ)**\n` +
         `• **Cú pháp:** \`+/-số tiền, tag, nội dung, thời gian\`\n` +
-        `• **4 Quỹ gồm:**\n` +
-        `  - *Tiêu dùng*: 300k/tuần (ăn uống, dư cuối tuần tự sang Tiết kiệm)\n` +
-        `  - *Phát sinh*: 200k/tuần (giặt đồ, xăng xe, lặt vặt, dư cuối tuần tự sang Tiết kiệm)\n` +
-        `  - *Trả nợ*: Mỗi tháng là -700k (-700.000 đ)\n` +
-        `  - *Tiết kiệm*: Tích lũy liên tục (nhận tiền nạp & tiền dư các quỹ)\n` +
-        `• **Quy tắc khi không ghi tag:**\n` +
-        `  - Dấu **\`-\`** ➔ Tự động trừ vào **Quỹ Tiêu dùng**\n` +
-        `  - Dấu **\`+\`** ➔ Tự động cộng vào **Quỹ Tiết kiệm**\n` +
-        `• **Ví dụ mẫu:**\n` +
-        `  - \`-50k, tiêu dùng, ăn trưa, 12/00\`\n` +
-        `  - \`-45k, cơm trưa\` *(tự trừ Tiêu dùng)*\n` +
-        `  - \`-30k, phát sinh, gửi xe\`\n` +
-        `  - \`+200k, trả nợ, trả góp đợt 1\` *(giảm nợ)*\n` +
-        `  - \`+100k, tiết kiệm, tiền mừng\`\n` +
-        `  - \`+200k, làm thêm\` *(tự cộng Tiết kiệm)*\n` +
-        `  - \`-25k\` hoặc \`+500k\` *(nhập siêu nhanh)*\n\n` +
-        `⏰ **2. QUẢN LÝ DEADLINE (NHẮC HẸN & BÁO THỨC)**\n` +
+        `• **4 Hủ chuẩn:**\n` +
+        `  - *Ăn uống*: 350k/tuần\n` +
+        `  - *Lặt vặt*: 150k/tuần (giặt đồ, xăng xe, mua lặt vặt)\n` +
+        `  - *Trả nợ*: 3.000.000 đ/tháng (giảm khi trả nợ)\n` +
+        `  - *Tiết kiệm*: Mục tiêu 550k/tháng\n` +
+        `• **Ví dụ:** \`-45k, cơm trưa\` | \`-30k, xăng\` | \`-500k, trả nợ\` | \`+200k\`\n\n` +
+        `⏰ **2. DEADLINE**\n` +
         `• **Cú pháp:** \`Nội dung, giờ/phút/ngày/tháng, trước bao lâu\`\n` +
-        `• **Ví dụ mẫu:**\n` +
-        `  - \`Họp team, 15/30, 30p\`\n` +
-        `  - \`Nộp bài tập, 23/59/05/10, 1h\`\n` +
-        `  - \`Đi khám bệnh, 08/00/+1, 15p\`\n\n` +
-        `📋 **3. CÁC LỆNH NHANH:**\n` +
-        `• \`?\` : Xem bảng hướng dẫn giao tiếp này\n` +
-        `• \`/finance\` (hoặc \`/tien\`, \`/vi\`) : Xem tình hình tài chính hiện tại\n` +
-        `• \`/baocao\` (hoặc \`/report\`) : Xem báo cáo tổng kết tuần (Tiêu dùng, Phát sinh, Tiết kiệm, Trả nợ)\n` +
-        `• \`/reset\` : Reset lại tiến độ tuần về 0 đ\n` +
-        `• \`/web\` : Lấy mã PIN đăng nhập Web Dashboard`,
+        `• **Ví dụ:** \`Họp team, 15/30, 30p\`\n\n` +
+        `📋 **3. LỆNH:**\n` +
+        `• \`/finance\` : Xem tình hình hiện tại\n` +
+        `• \`/baocao\` : Báo cáo tổng kết tuần\n` +
+        `• \`/reset\` : Reset tuần (350k + 150k)\n` +
+        `• \`/reset_thang\` : Reset tháng (Nợ 3tr, Tiết kiệm 0/550k)\n` +
+        `• \`/web\` : Lấy mã PIN đăng nhập App`,
         { parse_mode: 'Markdown' }
       );
     }
@@ -130,26 +116,25 @@ bot.on('message', async (msg) => {
       lowerText === '/wallet'
     ) {
       const overview = await financeService.getOverview(chatId);
-      let reply = `💰 **TÌNH HÌNH TÀI CHÍNH HIỆN TẠI**\n\n`;
-      reply += `💳 **Tổng số tiền:** \`${formatMoney(overview.totalBalance)}\`\n\n`;
+      let reply = `💰 **TÌNH HÌNH TÀI CHÍNH**\n\n`;
+      reply += `💳 **Tổng tiền:** \`${formatMoney(overview.totalBalance)}\`\n\n`;
 
       reply += `📊 **Tiến độ tuần:**\n`;
-      reply += `• Hạn mức chi tiêu tuần: \`${formatMoney(overview.weeklyBudget)}\`\n`;
+      reply += `• Hạn mức: \`${formatMoney(overview.weeklyBudget)}\`\n`;
       reply += `• Đã chi: \`${formatMoney(overview.spentThisWeek)}\`\n`;
       if (overview.remainingWeek >= 0) {
         reply += `• Còn lại: \`${formatMoney(overview.remainingWeek)}\` 🟢\n\n`;
       } else {
-        reply += `• Đã thâm hụt: \`${formatMoney(Math.abs(overview.remainingWeek))}\` 🔴 (Vượt hạn mức!)\n\n`;
+        reply += `• Vượt mức: \`${formatMoney(Math.abs(overview.remainingWeek))}\` 🔴\n\n`;
       }
 
-      reply += `🏦 **Chi tiết 4 Quỹ:**\n`;
-      reply += `• **Tiêu dùng:** \`${formatMoney(overview.spendingBalance)}\`\n`;
-      reply += `• **Phát sinh:** \`${formatMoney(overview.extraBalance)}\`\n`;
-      reply += `• **Trả nợ:** \`${formatMoney(overview.debtBalance)}\`\n`;
-      reply += `• **Tiết kiệm:** \`${formatMoney(overview.savingsBalance)}\`\n\n`;
+      reply += `🏦 **4 Hủ:**\n`;
+      reply += `• **Ăn uống:** \`${formatMoney(overview.foodBalance)}\` / 350.000 đ\n`;
+      reply += `• **Lặt vặt:** \`${formatMoney(overview.miscBalance)}\` / 150.000 đ\n`;
+      reply += `• **Trả nợ (còn lại):** \`${formatMoney(overview.debtBalance)}\` / 3.000.000 đ\n`;
+      reply += `• **Tiết kiệm:** \`${formatMoney(overview.savingsBalance)}\` / 550.000 đ\n\n`;
 
-      reply += `💡 Gõ \`-50k, ăn trưa\` để chi tiêu hoặc \`+100k\` để thêm tiết kiệm.\n`;
-      reply += `💡 Gõ \`/baocao\` để xem tổng kết tuần, \`/reset\` để reset tiến độ.`;
+      reply += `💡 Gõ \`/baocao\` xem tổng kết | \`/reset\` reset tuần`;
 
       return bot.sendMessage(chatId, reply, { parse_mode: 'Markdown' });
     }
@@ -172,7 +157,7 @@ bot.on('message', async (msg) => {
       });
     }
 
-    // Lệnh reset tiến độ tuần thủ công (/reset hoặc /reset_tuan)
+    // Lệnh reset tuần thủ công (/reset hoặc /reset_tuan)
     if (
       lowerText === '/reset' ||
       lowerText === '/reset_tuan' ||
@@ -180,16 +165,40 @@ bot.on('message', async (msg) => {
     ) {
       return bot.sendMessage(
         chatId,
-        `⚠️ *XÁC NHẬN RESET TIẾN ĐỘ TUẦN*\n\n` +
-        `Bạn có chắc chắn muốn đặt lại số tiền đã chi trong tiến độ tuần về *0 đ* không?\n` +
-        `*(Các quỹ và tổng số tiền của bạn sẽ được giữ nguyên, không bị ảnh hưởng)*`,
+        `⚠️ *XÁC NHẬN RESET TUẦN*\n\n` +
+        `Đặt lại *Ăn uống* (350k), *Lặt vặt* (150k) và *Tiến độ tuần* về 0 đ?\n` +
+        `*(Tổng tiền không thay đổi)*`,
         {
           parse_mode: 'Markdown',
           reply_markup: {
             inline_keyboard: [
               [
-                { text: '✅ Xác nhận Reset', callback_data: 'confirm_reset_weekly' },
+                { text: '✅ Xác nhận Reset Tuần', callback_data: 'confirm_reset_weekly' },
                 { text: '❌ Hủy', callback_data: 'cancel_reset_weekly' }
+              ]
+            ]
+          }
+        }
+      );
+    }
+
+    // Lệnh reset tháng thủ công (/reset_thang)
+    if (
+      lowerText === '/reset_thang' ||
+      lowerText === '/resetthang'
+    ) {
+      return bot.sendMessage(
+        chatId,
+        `⚠️ *XÁC NHẬN RESET THÁNG*\n\n` +
+        `Đặt lại *Trả nợ* về \`3.000.000 đ\` và *Tiết kiệm* về \`0 / 550.000 đ\`?\n` +
+        `*(Tổng tiền không thay đổi)*`,
+        {
+          parse_mode: 'Markdown',
+          reply_markup: {
+            inline_keyboard: [
+              [
+                { text: '✅ Xác nhận Reset Tháng', callback_data: 'confirm_reset_monthly' },
+                { text: '❌ Hủy', callback_data: 'cancel_reset_monthly' }
               ]
             ]
           }
@@ -268,46 +277,45 @@ bot.on('message', async (msg) => {
 
 // Tạo nội dung tin nhắn báo cáo chi tiết tình hình quỹ và tổng số dư sau giao dịch
 function buildTransactionReport(result, overview, titlePrefix = '') {
-  const typeLabel = result.type === 'income' ? '🟢 Thu nhập (+)' : '🔴 Chi tiêu (-)';
+  const typeLabel = result.type === 'income' ? '🟢 Thu / Nạp (+)' : '🔴 Chi / Trả (-)';
   const fundName = result.fund_name;
   const fundBal = result.fund_balance;
 
-  // Báo cáo chi tiết tình hình quỹ vừa nhập
   let fundStatus = '';
-  if (fundName === 'Tiêu dùng' || fundName === 'Phát sinh') {
+  if (fundName === 'Ăn uống' || fundName === 'Lặt vặt' || fundName === 'Tiêu dùng' || fundName === 'Phát sinh') {
     if (fundBal >= 0) {
-      fundStatus = `• Số dư quỹ hiện tại: \`${formatMoney(fundBal)}\` 🟢`;
+      fundStatus = `• Còn lại trong hủ: \`${formatMoney(fundBal)}\` 🟢`;
     } else {
-      fundStatus = `• Số dư quỹ hiện tại: \`${formatMoney(fundBal)}\` 🔴 (Đã thâm hụt \`${formatMoney(Math.abs(fundBal))}\`)`;
+      fundStatus = `• Số dư hủ: \`${formatMoney(fundBal)}\` 🔴 (Vượt \`${formatMoney(Math.abs(fundBal))}\`)`;
     }
   } else if (fundName === 'Trả nợ') {
-    if (fundBal < 0) {
-      fundStatus = `• Số dư nợ hiện tại: \`${formatMoney(fundBal)}\` (Còn nợ: \`${formatMoney(Math.abs(fundBal))}\`) 🔴`;
+    if (fundBal > 0) {
+      fundStatus = `• Nợ còn phải trả: \`${formatMoney(fundBal)}\` / 3.000.000 đ`;
     } else {
-      fundStatus = `• Số dư nợ hiện tại: \`${formatMoney(fundBal)}\` (Đã hết nợ) 🟢`;
+      fundStatus = `• Đã trả hết nợ tháng này (\`${formatMoney(fundBal)}\`) 🟢`;
     }
   } else if (fundName === 'Tiết kiệm') {
-    fundStatus = `• Số dư tiết kiệm hiện tại: \`${formatMoney(fundBal)}\` 🟢`;
+    const pct = Math.min(100, Math.round((Math.max(0, fundBal) / 550000) * 100));
+    fundStatus = `• Đã fill tháng này: \`${formatMoney(fundBal)}\` / 550.000 đ (${pct}%) 🟢`;
   }
 
-  const heading = titlePrefix ? `✅ **${titlePrefix}**` : `✅ **ĐÃ LƯU GIAO DỊCH THÀNH CÔNG!**`;
+  const heading = titlePrefix ? `✅ **${titlePrefix}**` : `✅ **ĐÃ LƯU GIAO DỊCH**`;
 
   let report = `${heading}\n\n`
              + `🏷️ Phân loại: ${typeLabel}\n`
              + `💵 Số tiền: *${formatMoney(result.amount)}*\n`
              + `📝 Nội dung: *${result.description}*\n`
              + `🕒 Thời gian: *${formatTime(result.created_at)}*\n\n`
-             + `🏦 **BÁO CÁO TÌNH HÌNH QUỸ [${fundName}]:**\n`
+             + `🏦 **HỦ [${fundName}]:**\n`
              + `${fundStatus}\n\n`
-             + `💳 **TỔNG SỐ DƯ HIỆN TẠI:** \`${formatMoney(result.total_balance)}\``;
+             + `💳 **TỔNG TIỀN:** \`${formatMoney(result.total_balance)}\``;
 
-  // Quỹ trả nợ và tiết kiệm không ảnh hưởng đến tiến độ tuần
   if (fundName !== 'Trả nợ' && fundName !== 'Tiết kiệm') {
-    report += `\n\n📊 **Tiến độ chi tiêu tuần:**\n`
+    report += `\n\n📊 **Tiến độ tuần:**\n`
             + `• Đã chi: \`${formatMoney(overview.spentThisWeek)}\` / ${formatMoney(overview.weeklyBudget)}\n`
             + (overview.remainingWeek >= 0
                 ? `• Còn lại: \`${formatMoney(overview.remainingWeek)}\` 🟢`
-                : `• Đã thâm hụt: \`${formatMoney(Math.abs(overview.remainingWeek))}\` 🔴 (Vượt hạn mức!)`);
+                : `• Vượt mức: \`${formatMoney(Math.abs(overview.remainingWeek))}\` 🔴`);
   }
 
   return report;
@@ -319,22 +327,20 @@ async function buildWeeklyReportTelegramMessage(chatId, offset = -1) {
   const isPrevious = offset === -1;
   const cycleTitle = isPrevious ? 'TUẦN VỪA QUA (ĐÃ XONG)' : 'TUẦN NÀY (HIỆN TẠI)';
 
-  let text = `📊 **BÁO CÁO TỔNG KẾT ${cycleTitle}**\n`
-           + `🗓️ Chu kỳ: *Thứ Hai - Chủ Nhật (${report.startDateStr} - ${report.endDateStr})*\n\n`
-           + `💸 **ĐÃ XÀI (TIÊU DÙNG & PHÁT SINH):** \`${formatMoney(report.totalSpent)}\`\n`
-           + `• Quỹ Tiêu dùng: \`${formatMoney(report.spendingSpent)}\`\n`
-           + `• Quỹ Phát sinh: \`${formatMoney(report.extraSpent)}\`\n\n`
-           + `💰 **THU NHẬP ĐƯỢC (TIẾT KIỆM):** \`${formatMoney(report.savingsIncome)}\`\n`
-           + `• Quỹ Tiết kiệm: \`${formatMoney(report.savingsIncome)}\`\n\n`
-           + `💳 **TRẢ NỢ ĐƯỢC (TRẢ NỢ):** \`${formatMoney(report.debtPaid)}\`\n`
-           + `• Quỹ Trả nợ: \`${formatMoney(report.debtPaid)}\`\n\n`
-           + `💡 Bạn có thể bấm nút Reset bên dưới hoặc gõ \`/reset\` khi muốn bắt đầu chu kỳ tuần mới!`;
+  let text = `📊 **BÁO CÁO ${cycleTitle}**\n`
+           + `🗓️ *${report.startDateStr} - ${report.endDateStr}*\n\n`
+           + `💸 **ĐÃ XÀI TUẦN:** \`${formatMoney(report.totalSpent)}\`\n`
+           + `• Ăn uống: \`${formatMoney(report.foodSpent)}\`\n`
+           + `• Lặt vặt: \`${formatMoney(report.miscSpent)}\`\n\n`
+           + `💰 **TIẾT KIỆM ĐƯỢC:** \`${formatMoney(report.savingsIncome)}\`\n\n`
+           + `💳 **TRẢ NỢ ĐƯỢC:** \`${formatMoney(report.debtPaid)}\`\n\n`
+           + `💡 Bấm nút bên dưới hoặc gõ \`/reset\` khi muốn sang tuần mới.`;
 
   const replyMarkup = {
     inline_keyboard: [
       [
-        { text: isPrevious ? '▶️ Xem Tuần Này' : '◀️ Xem Tuần Trước', callback_data: isPrevious ? 'report_view_curr' : 'report_view_prev' },
-        { text: '🔄 Reset Tiến Độ', callback_data: 'confirm_reset_weekly' }
+        { text: isPrevious ? '▶️ Tuần Này' : '◀️ Tuần Trước', callback_data: isPrevious ? 'report_view_curr' : 'report_view_prev' },
+        { text: '🔄 Reset Tuần', callback_data: 'confirm_reset_weekly' }
       ]
     ]
   };
@@ -412,15 +418,31 @@ bot.on('callback_query', async (query) => {
     else if (action === 'confirm_reset_weekly') {
       await financeService.resetWeeklyProgress(chatId);
       return bot.editMessageText(
-        `🔄 *ĐÃ RESET TIẾN ĐỘ TUẦN VỀ 0 đ!*\n\n` +
-        `Tiến độ chi tiêu tuần mới của bạn đã được đặt lại về *0 đ*.\n` +
-        `Các quỹ và tổng số tiền của bạn vẫn giữ nguyên!`,
+        `🔄 *ĐÃ RESET TUẦN!*\n\n` +
+        `• Ăn uống: *350.000 đ* | Lặt vặt: *150.000 đ*\n` +
+        `• Tiến độ tuần: *0 đ*\n` +
+        `• Tổng tiền giữ nguyên.`,
         { chat_id: chatId, message_id: messageId, parse_mode: 'Markdown' }
       );
     }
 
     else if (action === 'cancel_reset_weekly') {
-      return bot.editMessageText('Đã hủy thao tác reset tiến độ tuần.', { chat_id: chatId, message_id: messageId });
+      return bot.editMessageText('Đã hủy reset tuần.', { chat_id: chatId, message_id: messageId });
+    }
+
+    // XÁC NHẬN RESET THÁNG
+    else if (action === 'confirm_reset_monthly') {
+      await financeService.resetMonthlyFunds(chatId);
+      return bot.editMessageText(
+        `🔄 *ĐÃ RESET THÁNG!*\n\n` +
+        `• Trả nợ: *3.000.000 đ* | Tiết kiệm: *0 / 550.000 đ*\n` +
+        `• Tổng tiền giữ nguyên.`,
+        { chat_id: chatId, message_id: messageId, parse_mode: 'Markdown' }
+      );
+    }
+
+    else if (action === 'cancel_reset_monthly') {
+      return bot.editMessageText('Đã hủy reset tháng.', { chat_id: chatId, message_id: messageId });
     }
 
     // XÁC NHẬN GIAO DỊCH TIỀN BẠC

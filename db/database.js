@@ -120,6 +120,11 @@ async function initDb() {
     } catch (_) {
       // Đã có cột last_weekly_report_week
     }
+    try {
+      await db.execute(`ALTER TABLE user_finance_state ADD COLUMN last_monthly_reset_at INTEGER`);
+    } catch (_) {
+      // Đã có cột last_monthly_reset_at
+    }
     
     // Đảm bảo Admin luôn được phép dùng bot mà không cần mã mời
     if (config.adminChatId) {

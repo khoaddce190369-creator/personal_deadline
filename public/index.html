@@ -2,246 +2,375 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Quản lý Deadline & Tài chính</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#2563EB">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Ví & Việc">
+  <title>Ví &amp; Việc</title>
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" type="image/svg+xml" href="/icons/icon.svg">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  
+
   <!-- Màn hình Đăng nhập -->
-  <div class="container" id="login-container">
-    <header>
-      <h1>HỆ THỐNG TRỢ LÝ</h1>
-      <p>Quản lý Deadline & Tài chính</p>
-    </header>
-    <div class="login-box">
-      <input type="text" id="chat-id-input" placeholder="Nhập ID Telegram..." class="input-field">
-      <input type="password" id="pin-input" placeholder="Nhập mã PIN..." class="input-field">
-      <button onclick="login()" class="btn-main">ĐĂNG NHẬP</button>
-      <p id="login-error" style="color: var(--danger); font-size: 14px; display: none;">Sai thông tin đăng nhập!</p>
+  <div class="login-screen" id="login-container">
+    <div class="login-card">
+      <div class="login-logo">
+        <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2" y="5" width="20" height="14" rx="3"></rect>
+          <line x1="2" y1="10" x2="22" y2="10"></line>
+          <circle cx="17" cy="14.5" r="1.5"></circle>
+        </svg>
+      </div>
+      <h1 class="login-title">Ví &amp; Việc</h1>
+      <div class="login-fields">
+        <input type="text" id="chat-id-input" placeholder="ID Telegram" class="input-field" inputmode="numeric">
+        <input type="password" id="pin-input" placeholder="Mã PIN" class="input-field" inputmode="numeric">
+        <button type="button" onclick="login()" class="btn-primary btn-full">Đăng nhập</button>
+        <p id="login-error" class="form-error" style="display: none;">Sai ID hoặc PIN</p>
+      </div>
     </div>
   </div>
 
-  <!-- Màn hình chính sau khi Đăng nhập -->
-  <div class="container" id="app-container" style="display: none;">
-    <header>
-      <h1 id="app-header-title">BẢNG ĐIỀU KHIỂN</h1>
-      <button onclick="logout()" class="btn-del" style="margin-top: 10px;">Đăng xuất</button>
-    </header>
-
-    <!-- Thanh chuyển đổi tính năng: Deadline vs Quản lý Tiền -->
-    <div class="nav-switch">
-      <button class="nav-btn active" id="nav-deadline-btn" onclick="switchSection('deadline')">DEADLINE</button>
-      <button class="nav-btn" id="nav-finance-btn" onclick="switchSection('finance')">QUẢN LÝ TÀI CHÍNH</button>
-    </div>
-
-    <!-- ================= SECTION 1: DEADLINE ================= -->
-    <div id="section-deadline">
-      <div class="tabs">
-        <button class="tab-btn active" onclick="loadDeadlines('active')">ĐANG CHỜ</button>
-        <button class="tab-btn" onclick="loadDeadlines('completed')">ĐÃ XONG</button>
-      </div>
-
-      <div id="deadline-list" class="deadline-list">
-        <!-- Danh sách Deadline load ở đây -->
-      </div>
-    </div>
-
-    <!-- ================= SECTION 2: QUẢN LÝ TÀI CHÍNH ================= -->
-    <div id="section-finance" style="display: none;">
-      
-      <!-- 1. Thống kê tổng quan -->
-      <div class="finance-overview-grid">
-        <!-- Tổng số tiền -->
-        <div class="stat-card">
-          <div class="stat-header-row">
-            <div class="stat-title">TỔNG SỐ TIỀN</div>
-            <button class="btn-small" onclick="handleEditTotalBalance()">Sửa số tiền</button>
-          </div>
-          <div class="stat-value neon" id="total-balance-display">0 đ</div>
+  <!-- Màn hình Ứng dụng chính -->
+  <div class="app-shell" id="app-container" style="display: none;">
+    <!-- Top App Bar -->
+    <header class="top-bar">
+      <div class="top-bar-inner">
+        <div class="brand-wrap">
+          <span class="brand-icon">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2" y="5" width="20" height="14" rx="3"></rect>
+              <line x1="2" y1="10" x2="22" y2="10"></line>
+            </svg>
+          </span>
+          <h1 id="app-header-title">Tài chính</h1>
         </div>
-
-        <!-- Hạn mức chi tiêu tuần -->
-        <div class="stat-card">
-          <div class="stat-header-row">
-            <div class="stat-title">TIẾN ĐỘ TUẦN</div>
-            <div style="display: flex; gap: 6px; flex-wrap: wrap;">
-              <button class="btn-small" onclick="handleOpenWeeklyReport()">Báo cáo tuần</button>
-              <button class="btn-small" onclick="handleEditWeeklyBudget()">Sửa hạn mức</button>
-              <button class="btn-small" style="color: var(--warning); border-color: var(--warning);" onclick="handleResetWeeklyProgress()">Reset tiến độ</button>
-            </div>
-          </div>
-          <div class="budget-stat-row">
-            <div>
-              <span class="budget-label">Hạn mức:</span>
-              <span class="budget-val" id="weekly-budget-display">500,000 đ</span>
-            </div>
-            <div>
-              <span class="budget-label">Đã chi:</span>
-              <span class="budget-val" id="weekly-spent-display" style="color: var(--danger); cursor: pointer;" title="Nhấn để sửa số tiền" onclick="handleEditWeeklySpent()">0 đ</span>
-            </div>
-            <div>
-              <span class="budget-label">Còn lại:</span>
-              <span class="budget-val" id="weekly-remaining-display">500,000 đ</span>
-            </div>
-          </div>
-
-          <!-- Thanh kéo chi tiêu tuần (Kéo để điều chỉnh chi tiêu thực tế) -->
-          <div class="slider-wrapper">
-            <input type="range" id="budget-progress-slider" min="0" max="500000" step="5000" value="0" class="progress-slider">
-          </div>
-          <div class="progress-info" id="budget-progress-text"></div>
-        </div>
-      </div>
-
-      <!-- 2. Danh sách các Quỹ (Cho phép sửa số dư trực tiếp) -->
-      <div class="section-box">
-        <div class="section-box-header">
-          <h3>DANH SÁCH QUỸ</h3>
-        </div>
-
-        <div id="funds-list" class="funds-grid">
-          <!-- Load các quỹ ở đây -->
-        </div>
-      </div>
-
-      <!-- 3. Ghi nhận giao dịch nhanh -->
-      <div class="section-box">
-        <div class="section-box-header">
-          <h3>GHI GIAO DỊCH</h3>
-        </div>
-
-        <div class="trans-form">
-          <div class="trans-type-selector">
-            <button type="button" class="type-btn active expense" id="type-expense-btn" onclick="selectTransType('expense')">
-              Chi tiêu (-)
-            </button>
-            <button type="button" class="type-btn income" id="type-income-btn" onclick="selectTransType('income')">
-              Thu nhập (+)
-            </button>
-          </div>
-
-          <div class="form-row">
-            <input type="text" id="trans-amount-input" placeholder="Số tiền (VD: 50k)" class="input-field">
-            <select id="trans-fund-select" class="input-field">
-              <option value="Tiêu dùng">Tiêu dùng</option>
-              <option value="Phát sinh">Phát sinh</option>
-              <option value="Trả nợ">Trả nợ</option>
-              <option value="Tiết kiệm">Tiết kiệm</option>
-            </select>
-          </div>
-
-          <div class="form-row">
-            <input type="text" id="trans-desc-input" placeholder="Nội dung (tùy chọn)" class="input-field" style="flex: 2;">
-            <input type="text" id="trans-time-input" placeholder="Thời gian (trống = hiện tại)" class="input-field" style="flex: 1;">
-          </div>
-          
-          <button class="btn-main" onclick="handleAddTransaction()" style="width: 100%; margin-top: 5px;">
-            LƯU
+        <div class="top-bar-actions">
+          <button type="button" id="install-pwa-btn" class="icon-pill-btn" style="display: none;" onclick="handleInstallPwa()" title="Cài lên màn hình chính">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            <span>Cài App</span>
+          </button>
+          <button type="button" class="icon-btn" onclick="handleShowInstallHelp()" title="Ghim lên điện thoại">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="5" y="2" width="14" height="20" rx="2"></rect>
+              <line x1="12" y1="18" x2="12.01" y2="18"></line>
+            </svg>
+          </button>
+          <button type="button" class="icon-btn danger" onclick="logout()" title="Đăng xuất">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+              <polyline points="16 17 21 12 16 7"></polyline>
+              <line x1="21" y1="12" x2="9" y2="12"></line>
+            </svg>
           </button>
         </div>
       </div>
+    </header>
 
-      <!-- 4. Lịch sử giao dịch -->
-      <div class="section-box">
-        <div class="section-box-header">
-          <h3>LỊCH SỬ GIAO DỊCH</h3>
-        </div>
+    <main class="main-content">
+      <!-- ================= SECTION: TÀI CHÍNH ================= -->
+      <div id="section-finance" style="display: none;">
 
-        <!-- Bộ lọc lịch sử -->
-        <div class="tabs filter-tabs">
-          <button class="tab-btn active" onclick="loadTransactions('all')">TẤT CẢ</button>
-          <button class="tab-btn" onclick="loadTransactions('expense')">CHI TIÊU</button>
-          <button class="tab-btn" onclick="loadTransactions('income')">THU NHẬP</button>
-          <button class="tab-btn" onclick="loadTransactions('week')">TUẦN NÀY</button>
-        </div>
+        <!-- 1. Tổng tiền -->
+        <section class="card balance-hero">
+          <div class="card-row-between">
+            <span class="label-muted">Tổng tiền hiện có</span>
+            <button type="button" class="btn-outline-sm" onclick="handleEditTotalBalance()">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 20h9"></path>
+                <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"></path>
+              </svg>
+              <span>Sửa</span>
+            </button>
+          </div>
+          <div class="hero-amount" id="total-balance-display">0 đ</div>
+        </section>
 
-        <div id="transactions-list" class="transactions-list">
-          <!-- Danh sách giao dịch load ở đây -->
-        </div>
+        <!-- 2. Tiến độ chi tiêu tuần (500k: 350k ăn + 150k lặt vặt) -->
+        <section class="card">
+          <div class="card-row-between" style="margin-bottom: 12px;">
+            <div class="section-title-icon">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+              </svg>
+              <span>Chi tiêu tuần</span>
+            </div>
+            <div class="btn-group-inline">
+              <button type="button" class="btn-outline-sm" onclick="handleOpenWeeklyReport()">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="18" y1="20" x2="18" y2="10"></line>
+                  <line x1="12" y1="20" x2="12" y2="4"></line>
+                  <line x1="6" y1="20" x2="6" y2="14"></line>
+                </svg>
+                <span>Báo cáo</span>
+              </button>
+              <button type="button" class="btn-outline-sm warn" onclick="handleResetWeeklyProgress()">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="23 4 23 10 17 10"></polyline>
+                  <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+                </svg>
+                <span>Reset tuần</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="weekly-metrics">
+            <div class="metric-item" onclick="handleEditWeeklyBudget()" title="Chạm để sửa hạn mức">
+              <span class="metric-label">Hạn mức</span>
+              <span class="metric-val" id="weekly-budget-display">500.000 đ</span>
+            </div>
+            <div class="metric-item" onclick="handleEditWeeklySpent()" title="Chạm để sửa số đã chi">
+              <span class="metric-label">Đã chi</span>
+              <span class="metric-val danger" id="weekly-spent-display">0 đ</span>
+            </div>
+            <div class="metric-item">
+              <span class="metric-label">Còn lại</span>
+              <span class="metric-val primary" id="weekly-remaining-display">500.000 đ</span>
+            </div>
+          </div>
+
+          <!-- Thanh kéo phẳng không gradient -->
+          <div class="flat-slider-box">
+            <div class="flat-track-bg">
+              <div class="flat-track-fill" id="weekly-track-fill" style="width: 0%;"></div>
+            </div>
+            <input type="range" id="budget-progress-slider" min="0" max="500000" step="5000" value="0" class="flat-range-input">
+          </div>
+          <div class="progress-caption" id="budget-progress-text">0% (0 đ / 500.000 đ)</div>
+        </section>
+
+        <!-- 3. 4 Hủ tài chính -->
+        <section class="card">
+          <div class="card-row-between" style="margin-bottom: 12px;">
+            <div class="section-title-icon">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+              </svg>
+              <span>4 Hủ tài chính</span>
+            </div>
+            <button type="button" class="btn-outline-sm warn" onclick="handleResetMonthlyFunds()">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                <line x1="16" y1="2" x2="16" y2="6"></line>
+                <line x1="8" y1="2" x2="8" y2="6"></line>
+                <line x1="3" y1="10" x2="21" y2="10"></line>
+              </svg>
+              <span>Reset tháng</span>
+            </button>
+          </div>
+
+          <div id="funds-list" class="funds-grid">
+            <!-- Render 4 hủ -->
+          </div>
+        </section>
+
+        <!-- 4. Ghi giao dịch nhanh -->
+        <section class="card">
+          <div class="card-row-between" style="margin-bottom: 12px;">
+            <div class="section-title-icon">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="12" y1="8" x2="12" y2="16"></line>
+                <line x1="8" y1="12" x2="16" y2="12"></line>
+              </svg>
+              <span>Ghi giao dịch</span>
+            </div>
+          </div>
+
+          <div class="trans-form">
+            <div class="segmented-control">
+              <button type="button" class="seg-btn active expense" id="type-expense-btn" onclick="selectTransType('expense')">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="5" y1="12" x2="19" y2="12"></line>
+                </svg>
+                <span>Chi / Trả</span>
+              </button>
+              <button type="button" class="seg-btn income" id="type-income-btn" onclick="selectTransType('income')">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="12" y1="5" x2="12" y2="19"></line>
+                  <line x1="5" y1="12" x2="19" y2="12"></line>
+                </svg>
+                <span>Nạp / Thu</span>
+              </button>
+            </div>
+
+            <!-- Chọn nhanh 4 Hủ -->
+            <div class="fund-pill-selector" id="fund-pill-selector">
+              <button type="button" class="fund-pill active" data-fund="Ăn uống" onclick="selectTransFund('Ăn uống')">Ăn uống</button>
+              <button type="button" class="fund-pill" data-fund="Lặt vặt" onclick="selectTransFund('Lặt vặt')">Lặt vặt</button>
+              <button type="button" class="fund-pill" data-fund="Trả nợ" onclick="selectTransFund('Trả nợ')">Trả nợ</button>
+              <button type="button" class="fund-pill" data-fund="Tiết kiệm" onclick="selectTransFund('Tiết kiệm')">Tiết kiệm</button>
+            </div>
+            <input type="hidden" id="trans-fund-select" value="Ăn uống">
+
+            <input type="text" id="trans-amount-input" placeholder="Số tiền (VD: 35k, 500k)" class="input-field" inputmode="text">
+
+            <div class="quick-amounts">
+              <button type="button" class="amt-chip" onclick="setQuickAmount('25k')">25k</button>
+              <button type="button" class="amt-chip" onclick="setQuickAmount('35k')">35k</button>
+              <button type="button" class="amt-chip" onclick="setQuickAmount('50k')">50k</button>
+              <button type="button" class="amt-chip" onclick="setQuickAmount('100k')">100k</button>
+              <button type="button" class="amt-chip" onclick="setQuickAmount('550k')">550k</button>
+            </div>
+
+            <div class="form-row">
+              <input type="text" id="trans-desc-input" placeholder="Nội dung" class="input-field" style="flex: 2;">
+              <input type="text" id="trans-time-input" placeholder="Giờ (tùy chọn)" class="input-field" style="flex: 1;">
+            </div>
+
+            <button type="button" class="btn-primary btn-full" onclick="handleAddTransaction()">Lưu giao dịch</button>
+          </div>
+        </section>
+
+        <!-- 5. Lịch sử giao dịch -->
+        <section class="card">
+          <div class="card-row-between" style="margin-bottom: 12px;">
+            <div class="section-title-icon">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10"></circle>
+                <polyline points="12 6 12 12 16 14"></polyline>
+              </svg>
+              <span>Lịch sử</span>
+            </div>
+          </div>
+
+          <div class="filter-chips" id="finance-filter-tabs">
+            <button type="button" class="chip-btn active" onclick="loadTransactions('all')">Tất cả</button>
+            <button type="button" class="chip-btn" onclick="loadTransactions('expense')">Chi / Trả</button>
+            <button type="button" class="chip-btn" onclick="loadTransactions('income')">Nạp / Thu</button>
+            <button type="button" class="chip-btn" onclick="loadTransactions('week')">Tuần này</button>
+          </div>
+
+          <div id="transactions-list" class="transactions-list">
+            <!-- Danh sách giao dịch -->
+          </div>
+        </section>
+
       </div>
 
-    </div>
+      <!-- ================= SECTION: DEADLINE ================= -->
+      <div id="section-deadline" style="display: none;">
+        <section class="card">
+          <div class="filter-chips" id="deadline-tabs">
+            <button type="button" class="chip-btn active" onclick="loadDeadlines('active')">Đang chờ</button>
+            <button type="button" class="chip-btn" onclick="loadDeadlines('completed')">Đã xong</button>
+          </div>
 
+          <div id="deadline-list" class="deadline-list">
+            <!-- Danh sách Deadline -->
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- Bottom Navigation Bar (Android App Style) -->
+    <nav class="bottom-nav">
+      <button type="button" class="bottom-nav-btn active" id="nav-finance-btn" onclick="switchSection('finance')">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2" y="5" width="20" height="14" rx="3"></rect>
+          <line x1="2" y1="10" x2="22" y2="10"></line>
+        </svg>
+        <span>Tài chính</span>
+      </button>
+      <button type="button" class="bottom-nav-btn" id="nav-deadline-btn" onclick="switchSection('deadline')">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10"></circle>
+          <polyline points="12 6 12 12 16 14"></polyline>
+        </svg>
+        <span>Deadline</span>
+      </button>
+    </nav>
   </div>
 
-  <!-- Modal Chỉnh sửa Giao diện đàng hoàng -->
+  <!-- Modal Nhập / Xác nhận -->
   <div id="modal-overlay" class="modal-overlay" style="display: none;" onclick="handleOverlayClick(event)">
     <div class="modal-box">
       <div class="modal-header">
-        <h3 id="modal-title">CHỈNH SỬA SỐ TIỀN</h3>
-        <button type="button" class="modal-close-btn" onclick="closeModal()">×</button>
+        <h3 id="modal-title">Chỉnh sửa</h3>
+        <button type="button" class="modal-close-btn" onclick="closeModal()" aria-label="Đóng">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
       </div>
       <div class="modal-body">
-        <p id="modal-desc" class="modal-desc">Nhập số tiền mới:</p>
-        <div class="modal-input-wrapper">
-          <input type="text" id="modal-input" class="input-field" placeholder="VD: 500k, -700k">
+        <p id="modal-desc" class="modal-desc"></p>
+        <div class="modal-input-wrapper" id="modal-input-wrapper">
+          <input type="text" id="modal-input" class="input-field" placeholder="VD: 350k">
         </div>
-        <p id="modal-error" class="modal-error" style="display: none;"></p>
+        <p id="modal-error" class="form-error" style="display: none;"></p>
       </div>
       <div class="modal-footer">
-        <button type="button" class="btn-del" onclick="closeModal()">HỦY</button>
-        <button type="button" class="btn-main" id="modal-submit-btn" onclick="submitModal()">LƯU</button>
+        <button type="button" class="btn-secondary" id="modal-cancel-btn" onclick="closeModal()">Hủy</button>
+        <button type="button" class="btn-primary" id="modal-submit-btn" onclick="submitModal()">Lưu</button>
       </div>
     </div>
   </div>
 
-  <!-- Modal Báo cáo Tổng kết Tuần (T2 - CN) -->
+  <!-- Modal Báo cáo Tổng kết Tuần -->
   <div id="report-modal-overlay" class="modal-overlay" style="display: none;" onclick="handleReportOverlayClick(event)">
     <div class="modal-box report-modal-box">
       <div class="modal-header">
-        <h3 id="report-modal-title">BÁO CÁO TỔNG KẾT TUẦN</h3>
-        <button type="button" class="modal-close-btn" onclick="closeReportModal()">×</button>
+        <h3>Báo cáo tuần</h3>
+        <button type="button" class="modal-close-btn" onclick="closeReportModal()" aria-label="Đóng">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
       </div>
       <div class="modal-body">
-        <div class="tabs report-tabs">
-          <button type="button" class="tab-btn active" id="tab-report-prev" onclick="loadWeeklyReport(-1)">Tuần vừa qua (Đã xong)</button>
-          <button type="button" class="tab-btn" id="tab-report-curr" onclick="loadWeeklyReport(0)">Tuần này</button>
+        <div class="filter-chips" style="margin-bottom: 10px;">
+          <button type="button" class="chip-btn active" id="tab-report-prev" onclick="loadWeeklyReport(-1)">Tuần trước</button>
+          <button type="button" class="chip-btn" id="tab-report-curr" onclick="loadWeeklyReport(0)">Tuần này</button>
         </div>
-        <div id="report-time-range" class="report-time-range">Chu kỳ: Thứ Hai - Chủ Nhật</div>
+        <div id="report-time-range" class="report-time-range">T2 - CN</div>
 
         <div class="report-stats-grid">
           <div class="report-stat-card">
-            <div class="report-stat-header">ĐÃ XÀI (TIÊU DÙNG & PHÁT SINH)</div>
+            <div class="report-stat-header">Đã xài tuần</div>
             <div class="report-stat-value danger" id="report-spent-total">0 đ</div>
             <div class="report-stat-details">
-              <div>Tiêu dùng: <span id="report-spent-spending" style="color: var(--danger); font-weight: bold;">0 đ</span></div>
-              <div>Phát sinh: <span id="report-spent-extra" style="color: var(--danger); font-weight: bold;">0 đ</span></div>
+              <span>Ăn uống: <strong id="report-spent-spending">0 đ</strong></span>
+              <span>Lặt vặt: <strong id="report-spent-extra">0 đ</strong></span>
             </div>
           </div>
 
-          <div class="report-stat-card">
-            <div class="report-stat-header">THU NHẬP ĐƯỢC (TIẾT KIỆM)</div>
-            <div class="report-stat-value success" id="report-income-savings">0 đ</div>
-            <div class="report-stat-details">
-              <div>Quỹ Tiết kiệm</div>
+          <div class="report-row-2">
+            <div class="report-stat-card">
+              <div class="report-stat-header">Tiết kiệm</div>
+              <div class="report-stat-value success" id="report-income-savings">0 đ</div>
             </div>
-          </div>
-
-          <div class="report-stat-card">
-            <div class="report-stat-header">TRẢ NỢ ĐƯỢC (TRẢ NỢ)</div>
-            <div class="report-stat-value accent" id="report-debt-paid">0 đ</div>
-            <div class="report-stat-details">
-              <div>Quỹ Trả nợ</div>
+            <div class="report-stat-card">
+              <div class="report-stat-header">Đã trả nợ</div>
+              <div class="report-stat-value primary" id="report-debt-paid">0 đ</div>
             </div>
           </div>
         </div>
 
         <div class="report-transactions-section">
-          <div class="report-tx-header">GIAO DỊCH TRONG TUẦN</div>
-          <div id="report-transactions-list" class="report-tx-list">
-            <!-- Danh sách giao dịch trong tuần -->
-          </div>
+          <div class="report-tx-header">Giao dịch trong tuần</div>
+          <div id="report-transactions-list" class="report-tx-list"></div>
         </div>
       </div>
-      <div class="modal-footer" style="display: flex; justify-content: space-between;">
-        <button type="button" class="btn-small" style="color: var(--warning); border-color: var(--warning);" onclick="handleResetWeeklyProgress()">Reset tiến độ tuần</button>
-        <button type="button" class="btn-main" onclick="closeReportModal()">ĐÓNG</button>
+      <div class="modal-footer space-between">
+        <button type="button" class="btn-outline-sm warn" onclick="handleResetWeeklyProgress()">Reset tuần</button>
+        <button type="button" class="btn-primary" onclick="closeReportModal()">Đóng</button>
       </div>
     </div>
   </div>
 
-  <!-- Toast Thông báo kết quả -->
+  <!-- Toast -->
   <div id="toast-container" class="toast-container"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/dayjs@1.11.9/dayjs.min.js"></script>

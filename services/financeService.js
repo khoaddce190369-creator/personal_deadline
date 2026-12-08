@@ -8,20 +8,35 @@ dayjs.extend(utc);
 dayjs.extend(timezone);
 
 const STANDARD_FUNDS = {
-  SPENDING: 'Tiêu dùng',
-  EXTRA: 'Phát sinh',
+  FOOD: 'Ăn uống',
+  MISC: 'Lặt vặt',
   DEBT: 'Trả nợ',
-  SAVINGS: 'Tiết kiệm'
+  SAVINGS: 'Tiết kiệm',
+  // Alias giữ tương thích
+  SPENDING: 'Ăn uống',
+  EXTRA: 'Lặt vặt'
 };
 
 const WEEKLY_ALLOWANCES = {
-  [STANDARD_FUNDS.SPENDING]: 300000, // 300k / tuần (ăn uống)
-  [STANDARD_FUNDS.EXTRA]: 200000     // 200k / tuần (giặt đồ, xăng xe, mua lặt vặt)
+  [STANDARD_FUNDS.FOOD]: 350000, // 350k / tuần (ăn uống)
+  [STANDARD_FUNDS.MISC]: 150000  // 150k / tuần (giặt đồ, đổ xăng, mua lặt vặt)
 };
 
-const MONTHLY_ALLOWANCES = {
-  [STANDARD_FUNDS.DEBT]: -700000     // -700k / tháng
+const MONTHLY_TARGETS = {
+  [STANDARD_FUNDS.DEBT]: 3000000,   // 3tr / tháng cần trả
+  [STANDARD_FUNDS.SAVINGS]: 550000  // 550k / tháng cần fill
 };
+
+const DEFAULT_WEEKLY_BUDGET = WEEKLY_ALLOWANCES[STANDARD_FUNDS.FOOD] + WEEKLY_ALLOWANCES[STANDARD_FUNDS.MISC]; // 500k
+
+// Chuẩn hóa tên quỹ (hỗ trợ cả tên cũ)
+function normalizeFundName(name, fallbackType = 'expense') {
+  if (name === 'Ăn uống' || name === 'Tiêu dùng') return STANDARD_FUNDS.FOOD;
+  if (name === 'Lặt vặt' || name === 'Phát sinh') return STANDARD_FUNDS.MISC;
+  if (name === 'Trả nợ') return STANDARD_FUNDS.DEBT;
+  if (name === 'Tiết kiệm') return STANDARD_FUNDS.SAVINGS;
+  return fallbackType === 'income' ? STANDARD_FUNDS.SAVINGS : STANDARD_FUNDS.FOOD;
+}
 
 // Lấy thông tin tuần (Thứ Hai 00:00:00 -> Chủ Nhật 23:59:59.999 theo múi giờ VN)
 // offset = 0: tuần này; offset = -1: tuần trước (đã hoàn thành)
@@ -32,11 +47,10 @@ function getCurrentWeekRange(offset = 0) {
   const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
   const startOfWeek = target.add(diffToMonday, 'day').startOf('day');
   const endOfWeek = startOfWeek.add(6, 'day').endOf('day');
-  
-  // Format week key: YYYY-Www (vd: 2026-W40)
+
   const weekNumber = Math.ceil((((startOfWeek - new Date(startOfWeek.year(), 0, 1)) / 86400000) + 1) / 7);
   const weekKey = `${startOfWeek.year()}-W${String(weekNumber).padStart(2, '0')}`;
-  
+
   return {
     startOfWeek: startOfWeek.valueOf(),
     endOfWeek: endOfWeek.valueOf(),
@@ -47,16 +61,16 @@ function getCurrentWeekRange(offset = 0) {
   };
 }
 
-// Lấy key tháng hiện tại (vd: 2026-10)
+// Lấy key tháng hiện tại (vd: 2026-12)
 function getCurrentMonthKey() {
   return dayjs().tz('Asia/Ho_Chi_Minh').format('YYYY-MM');
 }
 
-// Chuyển đổi chuỗi số tiền thông minh (50k, 1.5tr, 2m, 50000, 50.000)
+// Chuyển đổi chuỗi số tiền (50k, 1.5tr, 2m, 50000, 50.000)
 function parseAmount(amountStr) {
   if (typeof amountStr === 'number') return Math.abs(amountStr);
   if (!amountStr) return 0;
-  
+
   let str = amountStr.toString().trim().toLowerCase();
   str = str.replace(/[+-\s₫đvnd]/g, '');
 
@@ -75,28 +89,24 @@ function parseAmount(amountStr) {
     str = str.replace(/(b|ty|tỷ)$/, '');
   }
 
-  // Thay dấu phẩy thập phân nếu có kiểu "1,5tr"
   if (str.includes(',') && !str.includes('.')) {
     str = str.replace(',', '.');
-  } else {
-    // Loại bỏ dấu chấm ngăn cách hàng nghìn kiểu "50.000"
-    if ((str.match(/\./g) || []).length > 1 || (str.includes('.') && str.indexOf('.') === str.length - 4)) {
-      str = str.replace(/\./g, '');
-    }
+  } else if ((str.match(/\./g) || []).length > 1 || (str.includes('.') && str.indexOf('.') === str.length - 4)) {
+    str = str.replace(/\./g, '');
   }
 
   const num = parseFloat(str);
   return isNaN(num) ? 0 : Math.round(num * multiplier);
 }
 
-// Định dạng tiền tệ hiển thị đẹp mắt (50,000 đ hoặc -700,000 đ)
+// Định dạng tiền tệ VNĐ
 function formatMoney(amount) {
   const num = Number(amount) || 0;
   const sign = num < 0 ? '-' : '';
   return sign + Math.abs(num).toLocaleString('vi-VN') + ' đ';
 }
 
-// Bộ nhớ đệm trạng thái khởi tạo người dùng để giảm bớt truy vấn Turso cloud
+// Bộ nhớ đệm trạng thái khởi tạo
 const userInitializedMap = new Map();
 
 function invalidateUserInitCache(chatId) {
@@ -108,11 +118,9 @@ function invalidateUserInitCache(chatId) {
 }
 
 /**
- * Đảm bảo user có ĐỦ 4 QUỸ và tự động xử lý kết chuyển tuần/tháng:
- * 1. Tiêu dùng: 300k/tuần (ăn uống), hết tuần dư bao nhiêu chuyển sang Tiết kiệm, reset lại 300k.
- * 2. Phát sinh: 200k/tuần (giặt đồ, xăng xe, mua lặt vặt), hết tuần dư bao nhiêu chuyển sang Tiết kiệm, reset lại 200k.
- * 3. Trả nợ: Mỗi tháng sẽ là -700k (-700.000 đ).
- * 4. Tiết kiệm: Nhận tiền dư chuyển sang và tiền nạp, tích lũy không reset.
+ * Đảm bảo user có đủ 4 hủ chuẩn (Ăn uống, Lặt vặt, Trả nợ, Tiết kiệm)
+ * Đồng thời migrate tên hủ cũ ('Tiêu dùng' -> 'Ăn uống', 'Phát sinh' -> 'Lặt vặt', nợ âm -> nợ dương).
+ * Không tự động reset tuần/tháng để người dùng chủ động bấm Reset.
  */
 async function ensureUserFundsAndRollover(chatId) {
   const { weekKey } = getCurrentWeekRange();
@@ -124,27 +132,68 @@ async function ensureUserFundsAndRollover(chatId) {
     cached &&
     cached.weekKey === weekKey &&
     cached.monthKey === monthKey &&
-    Date.now() - cached.timestamp < 10 * 60 * 1000 // 10 phút
+    cached.schemaVersion === 2 &&
+    Date.now() - cached.timestamp < 10 * 60 * 1000
   ) {
     return { rolledOverWeek: false, rolledOverMonth: false };
   }
 
-  // 1. Dọn dẹp các quỹ cũ không thuộc 4 quỹ chuẩn (nếu có từ trước)
   const allFundsRes = await db.execute({
     sql: `SELECT * FROM funds WHERE chat_id = ?`,
     args: [chatId]
   });
 
-  const existingFundsMap = new Map();
+  const existingMap = new Map();
   for (const row of allFundsRes.rows) {
-    if (
-      row.name === STANDARD_FUNDS.SPENDING ||
-      row.name === STANDARD_FUNDS.EXTRA ||
-      row.name === STANDARD_FUNDS.DEBT ||
-      row.name === STANDARD_FUNDS.SAVINGS
-    ) {
-      existingFundsMap.set(row.name, row);
-    } else {
+    existingMap.set(row.name, row);
+  }
+
+  // Migrate 'Tiêu dùng' -> 'Ăn uống'
+  if (existingMap.has('Tiêu dùng') && !existingMap.has(STANDARD_FUNDS.FOOD)) {
+    const oldRow = existingMap.get('Tiêu dùng');
+    await db.execute({
+      sql: `UPDATE funds SET name = ? WHERE id = ? AND chat_id = ?`,
+      args: [STANDARD_FUNDS.FOOD, oldRow.id, chatId]
+    });
+    existingMap.delete('Tiêu dùng');
+    existingMap.set(STANDARD_FUNDS.FOOD, { ...oldRow, name: STANDARD_FUNDS.FOOD });
+  }
+
+  // Migrate 'Phát sinh' -> 'Lặt vặt'
+  if (existingMap.has('Phát sinh') && !existingMap.has(STANDARD_FUNDS.MISC)) {
+    const oldRow = existingMap.get('Phát sinh');
+    await db.execute({
+      sql: `UPDATE funds SET name = ? WHERE id = ? AND chat_id = ?`,
+      args: [STANDARD_FUNDS.MISC, oldRow.id, chatId]
+    });
+    existingMap.delete('Phát sinh');
+    existingMap.set(STANDARD_FUNDS.MISC, { ...oldRow, name: STANDARD_FUNDS.MISC });
+  }
+
+  // Migrate 'Trả nợ' từ số âm (mẫu cũ -700k) sang số dương (3tr mặc định nếu chưa trả)
+  if (existingMap.has(STANDARD_FUNDS.DEBT)) {
+    const debtRow = existingMap.get(STANDARD_FUNDS.DEBT);
+    const debtBal = Number(debtRow.balance);
+    if (debtBal < 0) {
+      const migratedDebt = debtBal === -700000 ? MONTHLY_TARGETS[STANDARD_FUNDS.DEBT] : Math.abs(debtBal);
+      await db.execute({
+        sql: `UPDATE funds SET balance = ? WHERE id = ? AND chat_id = ?`,
+        args: [migratedDebt, debtRow.id, chatId]
+      });
+      debtRow.balance = migratedDebt;
+    }
+  }
+
+  // Xóa các quỹ dư thừa không thuộc 4 hủ chuẩn
+  const validNames = new Set([
+    STANDARD_FUNDS.FOOD,
+    STANDARD_FUNDS.MISC,
+    STANDARD_FUNDS.DEBT,
+    STANDARD_FUNDS.SAVINGS
+  ]);
+  for (const row of allFundsRes.rows) {
+    const currentName = row.name === 'Tiêu dùng' ? STANDARD_FUNDS.FOOD : (row.name === 'Phát sinh' ? STANDARD_FUNDS.MISC : row.name);
+    if (!validNames.has(currentName)) {
       await db.execute({
         sql: `DELETE FROM funds WHERE id = ? AND chat_id = ?`,
         args: [row.id, chatId]
@@ -152,84 +201,68 @@ async function ensureUserFundsAndRollover(chatId) {
     }
   }
 
-  // 2. Tạo 4 quỹ chuẩn nếu chưa tồn tại
-  if (!existingFundsMap.has(STANDARD_FUNDS.SPENDING)) {
-    await db.execute({
-      sql: `INSERT INTO funds (chat_id, name, balance, created_at) VALUES (?, ?, ?, ?)`,
-      args: [chatId, STANDARD_FUNDS.SPENDING, WEEKLY_ALLOWANCES[STANDARD_FUNDS.SPENDING], Date.now()]
-    });
-  }
-  if (!existingFundsMap.has(STANDARD_FUNDS.EXTRA)) {
-    await db.execute({
-      sql: `INSERT INTO funds (chat_id, name, balance, created_at) VALUES (?, ?, ?, ?)`,
-      args: [chatId, STANDARD_FUNDS.EXTRA, WEEKLY_ALLOWANCES[STANDARD_FUNDS.EXTRA], Date.now()]
-    });
-  }
-  if (!existingFundsMap.has(STANDARD_FUNDS.DEBT)) {
-    await db.execute({
-      sql: `INSERT INTO funds (chat_id, name, balance, created_at) VALUES (?, ?, ?, ?)`,
-      args: [chatId, STANDARD_FUNDS.DEBT, MONTHLY_ALLOWANCES[STANDARD_FUNDS.DEBT], Date.now()]
-    });
-  }
-  if (!existingFundsMap.has(STANDARD_FUNDS.SAVINGS)) {
-    await db.execute({
-      sql: `INSERT INTO funds (chat_id, name, balance, created_at) VALUES (?, ?, ?, ?)`,
-      args: [chatId, STANDARD_FUNDS.SAVINGS, 0, Date.now()]
-    });
+  // Khởi tạo các hủ còn thiếu theo mức mặc định mới
+  const defaults = [
+    { name: STANDARD_FUNDS.FOOD, balance: WEEKLY_ALLOWANCES[STANDARD_FUNDS.FOOD] },
+    { name: STANDARD_FUNDS.MISC, balance: WEEKLY_ALLOWANCES[STANDARD_FUNDS.MISC] },
+    { name: STANDARD_FUNDS.DEBT, balance: MONTHLY_TARGETS[STANDARD_FUNDS.DEBT] },
+    { name: STANDARD_FUNDS.SAVINGS, balance: 0 }
+  ];
+
+  for (const item of defaults) {
+    if (!existingMap.has(item.name)) {
+      await db.execute({
+        sql: `INSERT INTO funds (chat_id, name, balance, created_at) VALUES (?, ?, ?, ?)`,
+        args: [chatId, item.name, item.balance, Date.now()]
+      });
+    }
   }
 
-  // 3. Kiểm tra chu kỳ tuần và tháng trong `user_finance_state`
+  // Kiểm tra user_finance_state
   const stateRes = await db.execute({
     sql: `SELECT * FROM user_finance_state WHERE chat_id = ?`,
     args: [chatId]
   });
 
   if (stateRes.rows.length === 0) {
-    // Lần đầu khởi tạo
     await db.execute({
       sql: `INSERT INTO user_finance_state (chat_id, last_week_key, last_month_key, total_money, updated_at) VALUES (?, ?, ?, ?, ?)`,
       args: [chatId, weekKey, monthKey, 0, Date.now()]
     });
-    userInitializedMap.set(cacheKey, { weekKey, monthKey, timestamp: Date.now() });
-    return { rolledOverWeek: false, rolledOverMonth: false };
+  } else {
+    const userState = stateRes.rows[0];
+    if (userState.total_money === null || userState.total_money === undefined) {
+      await db.execute({
+        sql: `UPDATE user_finance_state SET total_money = 0 WHERE chat_id = ?`,
+        args: [chatId]
+      });
+    }
+    if (userState.last_week_key !== weekKey || userState.last_month_key !== monthKey) {
+      await db.execute({
+        sql: `UPDATE user_finance_state SET last_week_key = ?, last_month_key = ?, updated_at = ? WHERE chat_id = ?`,
+        args: [weekKey, monthKey, Date.now(), chatId]
+      });
+    }
   }
 
-  const userState = stateRes.rows[0];
-  if (userState.total_money === null || userState.total_money === undefined) {
-    await db.execute({
-      sql: `UPDATE user_finance_state SET total_money = 0 WHERE chat_id = ?`,
-      args: [chatId]
-    });
-    userState.total_money = 0;
-  }
-
-  // Cập nhật tuần/tháng mới nhất (KHÔNG tự động reset hay chuyển tiền giữa các quỹ, user sẽ tự tay điều chỉnh)
-  if (userState.last_week_key !== weekKey || userState.last_month_key !== monthKey) {
-    await db.execute({
-      sql: `UPDATE user_finance_state SET last_week_key = ?, last_month_key = ?, updated_at = ? WHERE chat_id = ?`,
-      args: [weekKey, monthKey, Date.now(), chatId]
-    });
-  }
-
-  userInitializedMap.set(cacheKey, { weekKey, monthKey, timestamp: Date.now() });
+  userInitializedMap.set(cacheKey, { weekKey, monthKey, schemaVersion: 2, timestamp: Date.now() });
   return { rolledOverWeek: false, rolledOverMonth: false };
 }
 
-// Kiểm tra rollover cho tất cả các user (đã tắt tự động hồi hạn mức theo tuần)
 async function checkAllUsersWeeklyRollover() {
-  // Không tự động can thiệp số dư các quỹ, user chủ động điều chỉnh
+  // Đã tắt tự reset theo lịch; người dùng chủ động reset
 }
 
-// Lấy danh sách 4 quỹ
+// Lấy danh sách 4 hủ
 async function getFunds(chatId) {
   await ensureUserFundsAndRollover(chatId);
 
   const res = await db.execute({
     sql: `SELECT * FROM funds WHERE chat_id = ? ORDER BY 
           CASE name 
-            WHEN 'Tiêu dùng' THEN 1 
-            WHEN 'Phát sinh' THEN 2 
-            WHEN 'Trả nợ' THEN 3
+            WHEN 'Ăn uống' THEN 1 
+            WHEN 'Lặt vặt' THEN 2 
+            WHEN 'Trả nợ' THEN 3 
             WHEN 'Tiết kiệm' THEN 4 
             ELSE 5 
           END ASC`,
@@ -240,28 +273,17 @@ async function getFunds(chatId) {
 }
 
 /**
- * Tính toán mức tác động lên Tổng tiền dựa theo Quỹ và mức biến động của quỹ (fundDelta).
- * 
- * Quy tắc:
- * "Và mọi tác động đến quỹ đều sẽ tác động đến tổng số tiền của tôi
- * (tổng tiền không nhất thiết phải bằng tổng các quỹ cộng lại),
- * khi quỹ nợ được cộng thì tổng tiền sẽ bị trừ"
- * 
- * 1. Quỹ 'Trả nợ':
- *    - Quỹ nợ được cộng (fundDelta > 0, vd: trả nợ) => Tổng tiền BỊ TRỪ (-fundDelta)
- *    - Quỹ nợ bị trừ (fundDelta < 0, vd: vay thêm) => Tổng tiền ĐƯỢC CỘNG (+Math.abs(fundDelta))
- * 2. Các quỹ khác ('Tiêu dùng', 'Phát sinh', 'Tiết kiệm'):
- *    - Quỹ được cộng (fundDelta > 0) => Tổng tiền ĐƯỢC CỘNG (+fundDelta)
- *    - Quỹ bị trừ (fundDelta < 0) => Tổng tiền BỊ TRỪ (-Math.abs(fundDelta))
+ * Quy tắc đồng nhất tác động lên Tổng tiền:
+ * - Hủ Nợ giảm (trả nợ) -> Tổng tiền giảm
+ * - Hủ Tiết kiệm tăng (nạp tiền) -> Tổng tiền tăng
+ * - Hủ Ăn uống / Lặt vặt giảm (chi tiêu) -> Tổng tiền giảm
+ * Mọi biến động số dư (fundDelta) đều tác động trực tiếp cùng chiều lên Tổng tiền.
  */
-function calculateTotalMoneyImpact(fundName, fundDelta) {
-  if (fundName === STANDARD_FUNDS.DEBT) {
-    return -fundDelta;
-  }
+function calculateTotalMoneyImpact(_fundName, fundDelta) {
   return fundDelta;
 }
 
-// Lấy số tiền đã chi tuần hiện tại (không tự động reset theo tuần lịch, duy trì cho đến khi user tự reset)
+// Lấy số tiền đã chi tuần hiện tại (không tự động reset theo lịch)
 async function getWeeklySpent(chatId) {
   const { startOfWeek, weekKey } = getCurrentWeekRange();
   const budgetRes = await db.execute({
@@ -274,7 +296,6 @@ async function getWeeklySpent(chatId) {
     return Math.max(0, Number(budgetRow.spent_override));
   }
 
-  // Nếu chưa có spent_override, kiểm tra thời điểm reset gần nhất
   const stateRes = await db.execute({
     sql: `SELECT last_progress_reset_at FROM user_finance_state WHERE chat_id = ?`,
     args: [chatId]
@@ -287,54 +308,51 @@ async function getWeeklySpent(chatId) {
             COALESCE(SUM(CASE WHEN type = 'expense' THEN amount ELSE -amount END), 0) as total_spent 
           FROM transactions 
           WHERE chat_id = ? 
-            AND fund_name IN ('Tiêu dùng', 'Phát sinh')
+            AND fund_name IN ('Ăn uống', 'Lặt vặt', 'Tiêu dùng', 'Phát sinh')
             AND created_at >= ?`,
     args: [chatId, filterFrom]
   });
   return Math.max(0, Number(spentRes.rows[0] ? spentRes.rows[0].total_spent : 0));
 }
 
-// Lưu số tiền đã chi tuần vào bảng weekly_budgets (khóa cố định 'current' để không tự reset khi sang tuần mới)
+// Lưu số tiền đã chi tuần vào khóa cố định 'current'
 async function saveWeeklySpentRecord(chatId, newSpent) {
-  const defaultBudget = WEEKLY_ALLOWANCES[STANDARD_FUNDS.SPENDING] + WEEKLY_ALLOWANCES[STANDARD_FUNDS.EXTRA];
   const spent = Math.max(0, Math.round(Number(newSpent) || 0));
 
   await db.execute({
     sql: `INSERT INTO weekly_budgets (chat_id, week_key, amount, spent_override, created_at)
           VALUES (?, 'current', ?, ?, ?)
           ON CONFLICT(chat_id, week_key) DO UPDATE SET spent_override = excluded.spent_override, created_at = excluded.created_at`,
-    args: [chatId, defaultBudget, spent, Date.now()]
+    args: [chatId, DEFAULT_WEEKLY_BUDGET, spent, Date.now()]
   });
   return spent;
 }
 
-// Chỉnh sửa số dư của bất kỳ quỹ nào qua Web
+// Chỉnh sửa số dư của bất kỳ hủ nào trực tiếp trên Web (không ghi log vào transactions)
 async function updateFundBalance(chatId, fundIdentifier, newBalanceStr) {
   await ensureUserFundsAndRollover(chatId);
 
   const newBalance = parseSignedAmount(newBalanceStr);
 
-  // Tìm quỹ theo id hoặc tên
-  let fundRes = await db.execute({
+  const fundRes = await db.execute({
     sql: `SELECT * FROM funds WHERE chat_id = ? AND (id = ? OR name = ?)`,
     args: [chatId, fundIdentifier, fundIdentifier]
   });
 
   if (fundRes.rows.length === 0) {
-    throw new Error('Không tìm thấy quỹ cần chỉnh sửa');
+    throw new Error('Không tìm thấy hủ cần chỉnh sửa');
   }
 
   const fund = fundRes.rows[0];
   const oldBalance = Number(fund.balance);
   const delta = newBalance - oldBalance;
 
-  // Cập nhật số dư mới của quỹ
   await db.execute({
     sql: `UPDATE funds SET balance = ? WHERE id = ? AND chat_id = ?`,
     args: [newBalance, fund.id, chatId]
   });
 
-  // Tác động lên Tổng tiền của user
+  // Tác động lên Tổng tiền
   const totalImpact = calculateTotalMoneyImpact(fund.name, delta);
   if (totalImpact !== 0) {
     await db.execute({
@@ -343,8 +361,8 @@ async function updateFundBalance(chatId, fundIdentifier, newBalanceStr) {
     });
   }
 
-  // Quỹ Tiêu dùng hoặc Phát sinh giảm bao nhiêu thì thanh tiến độ tăng bấy nhiêu, quỹ tăng bao nhiêu thì tiến độ giảm bấy nhiêu
-  if (fund.name === STANDARD_FUNDS.SPENDING || fund.name === STANDARD_FUNDS.EXTRA) {
+  // Hủ Ăn uống hoặc Lặt vặt thay đổi -> cập nhật tiến độ tuần tương ứng
+  if (fund.name === STANDARD_FUNDS.FOOD || fund.name === STANDARD_FUNDS.MISC) {
     const currentSpent = await getWeeklySpent(chatId);
     const newSpent = Math.max(0, currentSpent - delta);
     await saveWeeklySpentRecord(chatId, newSpent);
@@ -358,7 +376,7 @@ async function updateFundBalance(chatId, fundIdentifier, newBalanceStr) {
   };
 }
 
-// Chỉnh sửa tổng số tiền trực tiếp qua Web (không ghi log vào transactions)
+// Chỉnh sửa Tổng số tiền trực tiếp trên Web (không ghi log vào transactions)
 async function updateTotalMoney(chatId, newAmountStr) {
   await ensureUserFundsAndRollover(chatId);
 
@@ -377,7 +395,7 @@ async function updateTotalMoney(chatId, newAmountStr) {
   };
 }
 
-// Cài đặt / Chỉnh sửa hạn mức chi tiêu tuần trực tiếp qua Web
+// Cài đặt / Chỉnh sửa hạn mức chi tiêu tuần
 async function setWeeklyBudget(chatId, amountStr) {
   await ensureUserFundsAndRollover(chatId);
   const amount = parseAmount(amountStr);
@@ -387,7 +405,6 @@ async function setWeeklyBudget(chatId, amountStr) {
 
   const { weekKey } = getCurrentWeekRange();
 
-  // Lưu hạn mức tuần vào cả key 'current' và key tuần lịch
   await db.execute({
     sql: `INSERT INTO weekly_budgets (chat_id, week_key, amount, created_at)
           VALUES (?, 'current', ?, ?)
@@ -409,7 +426,7 @@ async function setWeeklyBudget(chatId, amountStr) {
   };
 }
 
-// Cài đặt / Điều chỉnh số tiền đã chi tiêu tuần này (kéo thanh tiến độ tuần)
+// Điều chỉnh thanh tiến độ chi tiêu tuần (kéo thanh trượt) - đồng bộ hủ Ăn uống và Tổng tiền, không ghi log
 async function setWeeklySpent(chatId, spentStr) {
   await ensureUserFundsAndRollover(chatId);
   const spent = parseAmount(spentStr);
@@ -420,29 +437,23 @@ async function setWeeklySpent(chatId, spentStr) {
   const oldSpent = await getWeeklySpent(chatId);
   const diff = spent - oldSpent;
 
-  // Lưu số tiền đã chi mới
   await saveWeeklySpentRecord(chatId, spent);
 
-  // Khi thanh tiến độ thay đổi: số tiền trong quỹ Tiêu dùng cũng phải thay đổi theo!
-  // Thanh tiến độ tăng (diff > 0): số tiền trong quỹ Tiêu dùng GIẢM theo diff
-  // Thanh tiến độ giảm (diff < 0): số tiền trong quỹ Tiêu dùng TĂNG theo |diff|
   if (diff !== 0) {
-    const spendingRes = await db.execute({
+    const foodRes = await db.execute({
       sql: `SELECT * FROM funds WHERE chat_id = ? AND name = ?`,
-      args: [chatId, STANDARD_FUNDS.SPENDING]
+      args: [chatId, STANDARD_FUNDS.FOOD]
     });
 
-    if (spendingRes.rows.length > 0) {
-      const spendingFund = spendingRes.rows[0];
-      const oldFundBal = Number(spendingFund.balance);
-      const newFundBal = oldFundBal - diff;
+    if (foodRes.rows.length > 0) {
+      const foodFund = foodRes.rows[0];
+      const newFundBal = Number(foodFund.balance) - diff;
 
       await db.execute({
         sql: `UPDATE funds SET balance = ? WHERE id = ? AND chat_id = ?`,
-        args: [newFundBal, spendingFund.id, chatId]
+        args: [newFundBal, foodFund.id, chatId]
       });
 
-      // Tác động lên Tổng tiền (quỹ giảm thì tổng tiền giảm, quỹ tăng thì tổng tiền tăng)
       await db.execute({
         sql: `UPDATE user_finance_state SET total_money = COALESCE(total_money, 0) - ?, updated_at = ? WHERE chat_id = ?`,
         args: [diff, Date.now(), chatId]
@@ -458,25 +469,31 @@ async function setWeeklySpent(chatId, spentStr) {
   };
 }
 
-// Reset tiến độ tuần thủ công (user tự tay reset khi kết thúc tuần)
+// Reset tuần thủ công: đặt tiến độ về 0 và khôi phục Ăn uống (350k) + Lặt vặt (150k), KHÔNG đổi Tổng tiền
 async function resetWeeklyProgress(chatId) {
   await ensureUserFundsAndRollover(chatId);
   const now = Date.now();
-  const defaultBudget = WEEKLY_ALLOWANCES[STANDARD_FUNDS.SPENDING] + WEEKLY_ALLOWANCES[STANDARD_FUNDS.EXTRA];
 
-  // Đặt lại spent_override = 0 cho key 'current'
-  await db.execute({
-    sql: `INSERT INTO weekly_budgets (chat_id, week_key, amount, spent_override, created_at)
-          VALUES (?, 'current', ?, 0, ?)
-          ON CONFLICT(chat_id, week_key) DO UPDATE SET spent_override = 0, created_at = excluded.created_at`,
-    args: [chatId, defaultBudget, now]
-  });
-
-  // Cập nhật thời điểm reset gần nhất
-  await db.execute({
-    sql: `UPDATE user_finance_state SET last_progress_reset_at = ?, updated_at = ? WHERE chat_id = ?`,
-    args: [now, now, chatId]
-  });
+  await db.batch([
+    {
+      sql: `INSERT INTO weekly_budgets (chat_id, week_key, amount, spent_override, created_at)
+            VALUES (?, 'current', ?, 0, ?)
+            ON CONFLICT(chat_id, week_key) DO UPDATE SET spent_override = 0, amount = excluded.amount, created_at = excluded.created_at`,
+      args: [chatId, DEFAULT_WEEKLY_BUDGET, now]
+    },
+    {
+      sql: `UPDATE funds SET balance = ? WHERE chat_id = ? AND name = ?`,
+      args: [WEEKLY_ALLOWANCES[STANDARD_FUNDS.FOOD], chatId, STANDARD_FUNDS.FOOD]
+    },
+    {
+      sql: `UPDATE funds SET balance = ? WHERE chat_id = ? AND name = ?`,
+      args: [WEEKLY_ALLOWANCES[STANDARD_FUNDS.MISC], chatId, STANDARD_FUNDS.MISC]
+    },
+    {
+      sql: `UPDATE user_finance_state SET last_progress_reset_at = ?, updated_at = ? WHERE chat_id = ?`,
+      args: [now, now, chatId]
+    }
+  ]);
 
   const overview = await getOverview(chatId);
   return {
@@ -486,8 +503,34 @@ async function resetWeeklyProgress(chatId) {
   };
 }
 
+// Reset tháng thủ công: đặt Hủ Nợ về 3.000.000 đ và Tiết kiệm về 0 đ (mục tiêu 550k), KHÔNG đổi Tổng tiền
+async function resetMonthlyFunds(chatId) {
+  await ensureUserFundsAndRollover(chatId);
+  const now = Date.now();
+
+  await db.batch([
+    {
+      sql: `UPDATE funds SET balance = ? WHERE chat_id = ? AND name = ?`,
+      args: [MONTHLY_TARGETS[STANDARD_FUNDS.DEBT], chatId, STANDARD_FUNDS.DEBT]
+    },
+    {
+      sql: `UPDATE funds SET balance = 0 WHERE chat_id = ? AND name = ?`,
+      args: [chatId, STANDARD_FUNDS.SAVINGS]
+    },
+    {
+      sql: `UPDATE user_finance_state SET last_monthly_reset_at = ?, updated_at = ? WHERE chat_id = ?`,
+      args: [now, now, chatId]
+    }
+  ]);
+
+  const overview = await getOverview(chatId);
+  return {
+    success: true,
+    overview
+  };
+}
+
 // Lấy báo cáo tổng kết tuần (chu kỳ Thứ Hai -> Chủ Nhật)
-// weekOffset = 0: tuần này; weekOffset = -1: tuần trước (đã hoàn thành)
 async function getWeeklyReport(chatId, weekOffset = 0) {
   await ensureUserFundsAndRollover(chatId);
   const weekRange = getCurrentWeekRange(weekOffset);
@@ -506,35 +549,35 @@ async function getWeeklyReport(chatId, weekOffset = 0) {
     args: [chatId, startOfWeek, endOfWeek]
   });
 
-  let spendingSpent = 0;
-  let extraSpent = 0;
+  let foodSpent = 0;
+  let miscSpent = 0;
   let savingsIncome = 0;
   let debtPaid = 0;
 
   for (const row of res.rows) {
     const amt = Number(row.total_amount) || 0;
-    if (row.fund_name === STANDARD_FUNDS.SPENDING) {
-      if (row.type === 'expense') spendingSpent += amt;
-      else spendingSpent -= amt;
-    } else if (row.fund_name === STANDARD_FUNDS.EXTRA) {
-      if (row.type === 'expense') extraSpent += amt;
-      else extraSpent -= amt;
+    if (row.fund_name === STANDARD_FUNDS.FOOD || row.fund_name === 'Tiêu dùng') {
+      if (row.type === 'expense') foodSpent += amt;
+      else foodSpent -= amt;
+    } else if (row.fund_name === STANDARD_FUNDS.MISC || row.fund_name === 'Phát sinh') {
+      if (row.type === 'expense') miscSpent += amt;
+      else miscSpent -= amt;
     } else if (row.fund_name === STANDARD_FUNDS.SAVINGS) {
       if (row.type === 'income') savingsIncome += amt;
       else savingsIncome -= amt;
     } else if (row.fund_name === STANDARD_FUNDS.DEBT) {
-      if (row.type === 'income') debtPaid += amt;
+      // Trả nợ ghi dạng expense (giảm hủ nợ & giảm tổng tiền)
+      if (row.type === 'expense') debtPaid += amt;
       else debtPaid -= amt;
     }
   }
 
-  spendingSpent = Math.max(0, spendingSpent);
-  extraSpent = Math.max(0, extraSpent);
-  const totalSpent = spendingSpent + extraSpent;
+  foodSpent = Math.max(0, foodSpent);
+  miscSpent = Math.max(0, miscSpent);
+  const totalSpent = foodSpent + miscSpent;
   savingsIncome = Math.max(0, savingsIncome);
   debtPaid = Math.max(0, debtPaid);
 
-  // Chi tiết các giao dịch trong tuần (tối đa 50)
   const txRes = await db.execute({
     sql: `SELECT * FROM transactions 
           WHERE chat_id = ? AND created_at >= ? AND created_at <= ?
@@ -549,8 +592,10 @@ async function getWeeklyReport(chatId, weekOffset = 0) {
     startDateStr,
     endDateStr,
     weekKey,
-    spendingSpent,
-    extraSpent,
+    foodSpent,
+    miscSpent,
+    spendingSpent: foodSpent,
+    extraSpent: miscSpent,
     totalSpent,
     savingsIncome,
     debtPaid,
@@ -558,7 +603,7 @@ async function getWeeklyReport(chatId, weekOffset = 0) {
   };
 }
 
-// Thêm một giao dịch (Thu / Chi)
+// Thêm một giao dịch (Từ Web App hoặc Telegram - đều ghi log)
 async function addTransaction(chatId, { type, amount, description, fundName, transactionTime }) {
   await ensureUserFundsAndRollover(chatId);
 
@@ -570,34 +615,34 @@ async function addTransaction(chatId, { type, amount, description, fundName, tra
     throw new Error('Số tiền phải lớn hơn 0');
   }
 
-  // Chuẩn hóa tên quỹ
-  let targetFundName = fundName;
-  if (
-    targetFundName !== STANDARD_FUNDS.SPENDING &&
-    targetFundName !== STANDARD_FUNDS.EXTRA &&
-    targetFundName !== STANDARD_FUNDS.DEBT &&
-    targetFundName !== STANDARD_FUNDS.SAVINGS
-  ) {
-    targetFundName = transType === 'income' ? STANDARD_FUNDS.SAVINGS : STANDARD_FUNDS.SPENDING;
+  const targetFundName = normalizeFundName(fundName, transType);
+  const defaultDesc =
+    targetFundName === STANDARD_FUNDS.DEBT && transType === 'expense'
+      ? 'Trả nợ'
+      : (transType === 'income' ? 'Nạp ' : 'Chi ') + targetFundName;
+  const desc = (description || defaultDesc).trim();
+
+  // Đọc spent hiện tại TRƯỚC khi insert transaction để tránh cộng dồn 2 lần khi chưa có spent_override
+  let prevWeeklySpent = null;
+  if (targetFundName === STANDARD_FUNDS.FOOD || targetFundName === STANDARD_FUNDS.MISC) {
+    prevWeeklySpent = await getWeeklySpent(chatId);
   }
 
-  const desc = (description || (transType === 'income' ? 'Thu nhập ' + targetFundName : 'Chi tiêu ' + targetFundName)).trim();
-
-  // Lưu giao dịch vào database
+  // Ghi log giao dịch vào bảng transactions
   const insertRes = await db.execute({
     sql: `INSERT INTO transactions (chat_id, type, amount, description, fund_name, created_at) 
           VALUES (?, ?, ?, ?, ?, ?)`,
     args: [chatId, transType, parsedAmt, desc, targetFundName, time]
   });
 
-  // Cập nhật số dư của Quỹ
+  // Cập nhật số dư của Hủ
   const balanceDelta = transType === 'income' ? parsedAmt : -parsedAmt;
   await db.execute({
     sql: `UPDATE funds SET balance = balance + ? WHERE chat_id = ? AND name = ?`,
     args: [balanceDelta, chatId, targetFundName]
   });
 
-  // Cập nhật Tổng tiền theo tác động của Quỹ (khi quỹ nợ cộng thì tổng tiền trừ, v.v.)
+  // Mọi thay đổi đều tác động trực tiếp lên Tổng tiền
   const totalImpact = calculateTotalMoneyImpact(targetFundName, balanceDelta);
   if (totalImpact !== 0) {
     await db.execute({
@@ -606,23 +651,20 @@ async function addTransaction(chatId, { type, amount, description, fundName, tra
     });
   }
 
-  // Lấy số dư mới của quỹ vừa thao tác
   const updatedFundRes = await db.execute({
     sql: `SELECT balance FROM funds WHERE chat_id = ? AND name = ?`,
     args: [chatId, targetFundName]
   });
   const newFundBalance = updatedFundRes.rows[0] ? Number(updatedFundRes.rows[0].balance) : 0;
 
-  // Cập nhật số tiền đã chi tuần (tiến độ chi tiêu tuần)
-  if (targetFundName === STANDARD_FUNDS.SPENDING || targetFundName === STANDARD_FUNDS.EXTRA) {
-    const currentSpent = await getWeeklySpent(chatId);
+  // Cập nhật tiến độ tuần nếu chi/thu ở hủ Ăn uống hoặc Lặt vặt
+  if (prevWeeklySpent !== null) {
     const newSpent = transType === 'expense'
-      ? currentSpent + parsedAmt
-      : Math.max(0, currentSpent - parsedAmt);
+      ? prevWeeklySpent + parsedAmt
+      : Math.max(0, prevWeeklySpent - parsedAmt);
     await saveWeeklySpentRecord(chatId, newSpent);
   }
 
-  // Lấy tổng quan sau khi thêm giao dịch
   const overview = await getOverview(chatId);
 
   return {
@@ -639,7 +681,7 @@ async function addTransaction(chatId, { type, amount, description, fundName, tra
   };
 }
 
-// Xóa giao dịch (hoàn lại số dư quỹ tương ứng và hoàn tác tác động lên tổng tiền)
+// Xóa giao dịch (hoàn lại số dư hủ và tổng tiền)
 async function deleteTransaction(chatId, transactionId) {
   const transRes = await db.execute({
     sql: `SELECT * FROM transactions WHERE id = ? AND chat_id = ?`,
@@ -651,16 +693,21 @@ async function deleteTransaction(chatId, transactionId) {
   }
 
   const tx = transRes.rows[0];
-  
-  // Hoàn tiền lại cho quỹ
+  const canonicalFund = normalizeFundName(tx.fund_name, tx.type);
+
+  // Đọc spent trước khi xóa để tránh lệch khi chưa có spent_override
+  let prevWeeklySpent = null;
+  if (canonicalFund === STANDARD_FUNDS.FOOD || canonicalFund === STANDARD_FUNDS.MISC) {
+    prevWeeklySpent = await getWeeklySpent(chatId);
+  }
+
   const refundDelta = tx.type === 'expense' ? tx.amount : -tx.amount;
   await db.execute({
     sql: `UPDATE funds SET balance = balance + ? WHERE chat_id = ? AND name = ?`,
-    args: [refundDelta, chatId, tx.fund_name]
+    args: [refundDelta, chatId, canonicalFund]
   });
 
-  // Hoàn tác tác động lên Tổng tiền
-  const totalImpact = calculateTotalMoneyImpact(tx.fund_name, refundDelta);
+  const totalImpact = calculateTotalMoneyImpact(canonicalFund, refundDelta);
   if (totalImpact !== 0) {
     await db.execute({
       sql: `UPDATE user_finance_state SET total_money = COALESCE(total_money, 0) + ?, updated_at = ? WHERE chat_id = ?`,
@@ -668,16 +715,13 @@ async function deleteTransaction(chatId, transactionId) {
     });
   }
 
-  // Cập nhật lại số tiền đã chi tuần (tiến độ chi tiêu tuần)
-  if (tx.fund_name === STANDARD_FUNDS.SPENDING || tx.fund_name === STANDARD_FUNDS.EXTRA) {
-    const currentSpent = await getWeeklySpent(chatId);
+  if (prevWeeklySpent !== null) {
     const newSpent = tx.type === 'expense'
-      ? Math.max(0, currentSpent - tx.amount)
-      : currentSpent + tx.amount;
+      ? Math.max(0, prevWeeklySpent - tx.amount)
+      : prevWeeklySpent + tx.amount;
     await saveWeeklySpentRecord(chatId, newSpent);
   }
 
-  // Xóa giao dịch
   await db.execute({
     sql: `DELETE FROM transactions WHERE id = ? AND chat_id = ?`,
     args: [transactionId, chatId]
@@ -713,50 +757,43 @@ async function getTransactions(chatId, options = {}) {
   return res.rows;
 }
 
-// Lấy tổng quan tài chính cho user (đã tối ưu 1 đợt db.batch siêu tốc)
+// Lấy tổng quan tài chính cho user (1 batch duy nhất)
 async function getOverview(chatId) {
   await ensureUserFundsAndRollover(chatId);
 
   const weekInfo = getCurrentWeekRange();
-  const { startOfWeek, endOfWeek, weekKey } = weekInfo;
-  const defaultBudget = WEEKLY_ALLOWANCES[STANDARD_FUNDS.SPENDING] + WEEKLY_ALLOWANCES[STANDARD_FUNDS.EXTRA];
+  const { startOfWeek, weekKey } = weekInfo;
 
-  // Thực thi đồng thời 5 truy vấn bằng duy nhất 1 kết nối db.batch lên cloud Turso
   const batchRes = await db.batch([
-    // 0: Danh sách 4 quỹ chuẩn đã sắp xếp thứ tự
     {
       sql: `SELECT * FROM funds WHERE chat_id = ? ORDER BY 
             CASE name 
-              WHEN 'Tiêu dùng' THEN 1 
-              WHEN 'Phát sinh' THEN 2 
+              WHEN 'Ăn uống' THEN 1 
+              WHEN 'Lặt vặt' THEN 2 
               WHEN 'Trả nợ' THEN 3 
               WHEN 'Tiết kiệm' THEN 4 
               ELSE 5 
             END ASC`,
       args: [chatId]
     },
-    // 1: Tổng số tiền thực tế & thời điểm reset
     {
-      sql: `SELECT total_money, last_progress_reset_at FROM user_finance_state WHERE chat_id = ?`,
+      sql: `SELECT total_money, last_progress_reset_at, last_monthly_reset_at FROM user_finance_state WHERE chat_id = ?`,
       args: [chatId]
     },
-    // 2: Hạn mức tuần & spent_override (ưu tiên week_key = 'current')
     {
       sql: `SELECT amount, spent_override FROM weekly_budgets WHERE chat_id = ? AND (week_key = 'current' OR week_key = ? OR week_key = 'default')
             ORDER BY CASE WHEN week_key = 'current' THEN 1 WHEN week_key = ? THEN 2 ELSE 3 END ASC LIMIT 1`,
       args: [chatId, weekKey, weekKey]
     },
-    // 3: Tổng chi tiêu tính từ giao dịch (dự phòng)
     {
       sql: `SELECT 
               COALESCE(SUM(CASE WHEN type = 'expense' THEN amount ELSE -amount END), 0) as total_spent 
             FROM transactions 
             WHERE chat_id = ? 
-              AND fund_name IN ('Tiêu dùng', 'Phát sinh')
+              AND fund_name IN ('Ăn uống', 'Lặt vặt', 'Tiêu dùng', 'Phát sinh')
               AND created_at >= ?`,
       args: [chatId, startOfWeek]
     },
-    // 4: Lịch sử giao dịch gần nhất (30 dòng)
     {
       sql: `SELECT * FROM transactions WHERE chat_id = ? ORDER BY created_at DESC LIMIT 30`,
       args: [chatId]
@@ -767,7 +804,7 @@ async function getOverview(chatId) {
   const userState = batchRes[1].rows[0];
   const totalBalance = userState ? Number(userState.total_money || 0) : 0;
   const budgetRow = batchRes[2].rows[0];
-  const weeklyBudget = (budgetRow && budgetRow.amount) ? Number(budgetRow.amount) : defaultBudget;
+  const weeklyBudget = (budgetRow && budgetRow.amount) ? Number(budgetRow.amount) : DEFAULT_WEEKLY_BUDGET;
 
   let spentThisWeek = 0;
   if (budgetRow && budgetRow.spent_override !== null && budgetRow.spent_override !== undefined) {
@@ -779,30 +816,44 @@ async function getOverview(chatId) {
   const remainingWeek = weeklyBudget - spentThisWeek;
   const recentTransactions = batchRes[4].rows;
 
-  const spendingFund = funds.find(f => f.name === STANDARD_FUNDS.SPENDING);
-  const extraFund = funds.find(f => f.name === STANDARD_FUNDS.EXTRA);
+  const foodFund = funds.find(f => f.name === STANDARD_FUNDS.FOOD);
+  const miscFund = funds.find(f => f.name === STANDARD_FUNDS.MISC);
   const debtFund = funds.find(f => f.name === STANDARD_FUNDS.DEBT);
   const savingsFund = funds.find(f => f.name === STANDARD_FUNDS.SAVINGS);
+
+  const foodBalance = foodFund ? Number(foodFund.balance) : 0;
+  const miscBalance = miscFund ? Number(miscFund.balance) : 0;
+  const debtBalance = debtFund ? Number(debtFund.balance) : 0;
+  const savingsBalance = savingsFund ? Number(savingsFund.balance) : 0;
 
   return {
     totalBalance,
     weeklyBudget,
     spentThisWeek,
     remainingWeek,
-    spendingBalance: spendingFund ? Number(spendingFund.balance) : 0,
-    extraBalance: extraFund ? Number(extraFund.balance) : 0,
-    debtBalance: debtFund ? Number(debtFund.balance) : 0,
-    savingsBalance: savingsFund ? Number(savingsFund.balance) : 0,
+    foodBalance,
+    miscBalance,
+    spendingBalance: foodBalance,
+    extraBalance: miscBalance,
+    debtBalance,
+    debtTarget: MONTHLY_TARGETS[STANDARD_FUNDS.DEBT],
+    debtPaidThisMonth: Math.max(0, MONTHLY_TARGETS[STANDARD_FUNDS.DEBT] - debtBalance),
+    savingsBalance,
+    savingsTarget: MONTHLY_TARGETS[STANDARD_FUNDS.SAVINGS],
     funds,
     recentTransactions,
-    weekInfo
+    weekInfo,
+    lastProgressResetAt: userState ? userState.last_progress_reset_at : null,
+    lastMonthlyResetAt: userState ? userState.last_monthly_reset_at : null
   };
 }
 
 module.exports = {
   STANDARD_FUNDS,
   WEEKLY_ALLOWANCES,
-  MONTHLY_ALLOWANCES,
+  MONTHLY_TARGETS,
+  DEFAULT_WEEKLY_BUDGET,
+  normalizeFundName,
   getCurrentWeekRange,
   getCurrentMonthKey,
   parseAmount,
@@ -816,6 +867,7 @@ module.exports = {
   setWeeklyBudget,
   setWeeklySpent,
   resetWeeklyProgress,
+  resetMonthlyFunds,
   getWeeklyReport,
   addTransaction,
   deleteTransaction,
