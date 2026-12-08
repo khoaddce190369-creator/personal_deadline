@@ -1,7 +1,9 @@
 let currentDeadlineStatus = 'active';
 let currentFinanceFilter = 'all';
 let currentTransType = 'expense';
-let currentSection = localStorage.getItem('activeSection') || 'finance';
+let storedSection = localStorage.getItem('activeSection');
+if (!storedSection || storedSection === 'finance') storedSection = 'record';
+let currentSection = storedSection;
 let myChatId = localStorage.getItem('chatId');
 let overviewData = null;
 let deferredInstallPrompt = null;
@@ -61,30 +63,36 @@ function showAppView() {
   switchSection(currentSection);
 }
 
-// Chuyển đổi tab Bottom Navigation: Tài chính <-> Deadline
+// Chuyển đổi tab Bottom Navigation: Ghi chép <-> Hủ tiền <-> Deadline
 function switchSection(section) {
+  if (section === 'finance') section = 'record';
   currentSection = section;
   localStorage.setItem('activeSection', section);
 
+  const recordBtn = document.getElementById('nav-record-btn');
+  const fundsBtn = document.getElementById('nav-funds-btn');
   const deadlineBtn = document.getElementById('nav-deadline-btn');
-  const financeBtn = document.getElementById('nav-finance-btn');
+  const recordSec = document.getElementById('section-record');
+  const fundsSec = document.getElementById('section-funds');
   const deadlineSec = document.getElementById('section-deadline');
-  const financeSec = document.getElementById('section-finance');
   const titleEl = document.getElementById('app-header-title');
 
+  recordBtn.classList.toggle('active', section === 'record');
+  fundsBtn.classList.toggle('active', section === 'funds');
+  deadlineBtn.classList.toggle('active', section === 'deadline');
+
+  recordSec.style.display = section === 'record' ? 'block' : 'none';
+  fundsSec.style.display = section === 'funds' ? 'block' : 'none';
+  deadlineSec.style.display = section === 'deadline' ? 'block' : 'none';
+
   if (section === 'deadline') {
-    deadlineBtn.classList.add('active');
-    financeBtn.classList.remove('active');
-    deadlineSec.style.display = 'block';
-    financeSec.style.display = 'none';
     if (titleEl) titleEl.textContent = 'Deadline';
     loadDeadlines();
+  } else if (section === 'funds') {
+    if (titleEl) titleEl.textContent = 'Hủ & Tổng tiền';
+    loadFinanceOverview();
   } else {
-    deadlineBtn.classList.remove('active');
-    financeBtn.classList.add('active');
-    deadlineSec.style.display = 'none';
-    financeSec.style.display = 'block';
-    if (titleEl) titleEl.textContent = 'Tài chính';
+    if (titleEl) titleEl.textContent = 'Ghi giao dịch';
     loadFinanceOverview();
     loadTransactions(currentFinanceFilter);
   }
@@ -244,6 +252,14 @@ async function loadFinanceOverview() {
 
     document.getElementById('total-balance-display').textContent = formatMoney(data.totalBalance);
     document.getElementById('weekly-budget-display').textContent = formatMoney(data.weeklyBudget);
+
+    const recTotalEl = document.getElementById('record-total-balance');
+    const recWeekEl = document.getElementById('record-week-remaining');
+    if (recTotalEl) recTotalEl.textContent = formatMoney(data.totalBalance);
+    if (recWeekEl) {
+      recWeekEl.textContent = formatMoney(data.remainingWeek);
+      recWeekEl.classList.toggle('warn', data.remainingWeek < 0);
+    }
 
     if (!isDraggingSlider) {
       updateProgressSliderUI(data.spentThisWeek, data.weeklyBudget);

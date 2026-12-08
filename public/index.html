@@ -77,8 +77,108 @@
     </header>
 
     <main class="main-content">
-      <!-- ================= SECTION: TÀI CHÍNH ================= -->
-      <div id="section-finance" style="display: none;">
+      <!-- ================= TAB 1: GHI GIAO DỊCH ================= -->
+      <div id="section-record" style="display: none;">
+
+        <!-- Thanh tóm tắt nhanh: Tổng tiền & Tuần còn lại -->
+        <section class="summary-strip" onclick="switchSection('funds')">
+          <div class="summary-cell">
+            <span class="summary-label">Tổng tiền</span>
+            <span class="summary-value" id="record-total-balance">0 đ</span>
+          </div>
+          <div class="summary-divider"></div>
+          <div class="summary-cell">
+            <span class="summary-label">Tuần còn lại</span>
+            <span class="summary-value" id="record-week-remaining">500.000 đ</span>
+          </div>
+        </section>
+
+        <!-- Ghi giao dịch nhanh -->
+        <section class="card">
+          <div class="card-row-between" style="margin-bottom: 12px;">
+            <div class="section-title-icon">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="12" y1="8" x2="12" y2="16"></line>
+                <line x1="8" y1="12" x2="16" y2="12"></line>
+              </svg>
+              <span>Ghi giao dịch</span>
+            </div>
+          </div>
+
+          <div class="trans-form">
+            <div class="segmented-control">
+              <button type="button" class="seg-btn active expense" id="type-expense-btn" onclick="selectTransType('expense')">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="5" y1="12" x2="19" y2="12"></line>
+                </svg>
+                <span>Chi / Trả</span>
+              </button>
+              <button type="button" class="seg-btn income" id="type-income-btn" onclick="selectTransType('income')">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="12" y1="5" x2="12" y2="19"></line>
+                  <line x1="5" y1="12" x2="19" y2="12"></line>
+                </svg>
+                <span>Nạp / Thu</span>
+              </button>
+            </div>
+
+            <!-- Chọn nhanh 4 Hủ -->
+            <div class="fund-pill-selector" id="fund-pill-selector">
+              <button type="button" class="fund-pill active" data-fund="Ăn uống" onclick="selectTransFund('Ăn uống')">Ăn uống</button>
+              <button type="button" class="fund-pill" data-fund="Lặt vặt" onclick="selectTransFund('Lặt vặt')">Lặt vặt</button>
+              <button type="button" class="fund-pill" data-fund="Trả nợ" onclick="selectTransFund('Trả nợ')">Trả nợ</button>
+              <button type="button" class="fund-pill" data-fund="Tiết kiệm" onclick="selectTransFund('Tiết kiệm')">Tiết kiệm</button>
+            </div>
+            <input type="hidden" id="trans-fund-select" value="Ăn uống">
+
+            <input type="text" id="trans-amount-input" placeholder="Số tiền (VD: 35k, 500k)" class="input-field" inputmode="text">
+
+            <div class="quick-amounts">
+              <button type="button" class="amt-chip" onclick="setQuickAmount('25k')">25k</button>
+              <button type="button" class="amt-chip" onclick="setQuickAmount('35k')">35k</button>
+              <button type="button" class="amt-chip" onclick="setQuickAmount('50k')">50k</button>
+              <button type="button" class="amt-chip" onclick="setQuickAmount('100k')">100k</button>
+              <button type="button" class="amt-chip" onclick="setQuickAmount('550k')">550k</button>
+            </div>
+
+            <div class="form-row">
+              <input type="text" id="trans-desc-input" placeholder="Nội dung" class="input-field" style="flex: 2;">
+              <input type="text" id="trans-time-input" placeholder="Giờ (tùy chọn)" class="input-field" style="flex: 1;">
+            </div>
+
+            <button type="button" class="btn-primary btn-full" onclick="handleAddTransaction()">Lưu giao dịch</button>
+          </div>
+        </section>
+
+        <!-- Lịch sử giao dịch -->
+        <section class="card">
+          <div class="card-row-between" style="margin-bottom: 12px;">
+            <div class="section-title-icon">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10"></circle>
+                <polyline points="12 6 12 12 16 14"></polyline>
+              </svg>
+              <span>Lịch sử</span>
+            </div>
+          </div>
+
+          <div class="filter-chips" id="finance-filter-tabs">
+            <button type="button" class="chip-btn active" onclick="loadTransactions('all')">Tất cả</button>
+            <button type="button" class="chip-btn" onclick="loadTransactions('expense')">Chi / Trả</button>
+            <button type="button" class="chip-btn" onclick="loadTransactions('income')">Nạp / Thu</button>
+            <button type="button" class="chip-btn" onclick="loadTransactions('week')">Tuần này</button>
+          </div>
+
+          <div id="transactions-list" class="transactions-list">
+            <!-- Danh sách giao dịch -->
+          </div>
+        </section>
+
+      </div>
+
+      <!-- ================= TAB 2: HỦ & TỔNG TIỀN ================= -->
+      <div id="section-funds" style="display: none;">
 
         <!-- 1. Tổng tiền -->
         <section class="card balance-hero">
@@ -173,91 +273,9 @@
           </div>
         </section>
 
-        <!-- 4. Ghi giao dịch nhanh -->
-        <section class="card">
-          <div class="card-row-between" style="margin-bottom: 12px;">
-            <div class="section-title-icon">
-              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="12" cy="12" r="10"></circle>
-                <line x1="12" y1="8" x2="12" y2="16"></line>
-                <line x1="8" y1="12" x2="16" y2="12"></line>
-              </svg>
-              <span>Ghi giao dịch</span>
-            </div>
-          </div>
-
-          <div class="trans-form">
-            <div class="segmented-control">
-              <button type="button" class="seg-btn active expense" id="type-expense-btn" onclick="selectTransType('expense')">
-                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                  <line x1="5" y1="12" x2="19" y2="12"></line>
-                </svg>
-                <span>Chi / Trả</span>
-              </button>
-              <button type="button" class="seg-btn income" id="type-income-btn" onclick="selectTransType('income')">
-                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                  <line x1="12" y1="5" x2="12" y2="19"></line>
-                  <line x1="5" y1="12" x2="19" y2="12"></line>
-                </svg>
-                <span>Nạp / Thu</span>
-              </button>
-            </div>
-
-            <!-- Chọn nhanh 4 Hủ -->
-            <div class="fund-pill-selector" id="fund-pill-selector">
-              <button type="button" class="fund-pill active" data-fund="Ăn uống" onclick="selectTransFund('Ăn uống')">Ăn uống</button>
-              <button type="button" class="fund-pill" data-fund="Lặt vặt" onclick="selectTransFund('Lặt vặt')">Lặt vặt</button>
-              <button type="button" class="fund-pill" data-fund="Trả nợ" onclick="selectTransFund('Trả nợ')">Trả nợ</button>
-              <button type="button" class="fund-pill" data-fund="Tiết kiệm" onclick="selectTransFund('Tiết kiệm')">Tiết kiệm</button>
-            </div>
-            <input type="hidden" id="trans-fund-select" value="Ăn uống">
-
-            <input type="text" id="trans-amount-input" placeholder="Số tiền (VD: 35k, 500k)" class="input-field" inputmode="text">
-
-            <div class="quick-amounts">
-              <button type="button" class="amt-chip" onclick="setQuickAmount('25k')">25k</button>
-              <button type="button" class="amt-chip" onclick="setQuickAmount('35k')">35k</button>
-              <button type="button" class="amt-chip" onclick="setQuickAmount('50k')">50k</button>
-              <button type="button" class="amt-chip" onclick="setQuickAmount('100k')">100k</button>
-              <button type="button" class="amt-chip" onclick="setQuickAmount('550k')">550k</button>
-            </div>
-
-            <div class="form-row">
-              <input type="text" id="trans-desc-input" placeholder="Nội dung" class="input-field" style="flex: 2;">
-              <input type="text" id="trans-time-input" placeholder="Giờ (tùy chọn)" class="input-field" style="flex: 1;">
-            </div>
-
-            <button type="button" class="btn-primary btn-full" onclick="handleAddTransaction()">Lưu giao dịch</button>
-          </div>
-        </section>
-
-        <!-- 5. Lịch sử giao dịch -->
-        <section class="card">
-          <div class="card-row-between" style="margin-bottom: 12px;">
-            <div class="section-title-icon">
-              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="12" cy="12" r="10"></circle>
-                <polyline points="12 6 12 12 16 14"></polyline>
-              </svg>
-              <span>Lịch sử</span>
-            </div>
-          </div>
-
-          <div class="filter-chips" id="finance-filter-tabs">
-            <button type="button" class="chip-btn active" onclick="loadTransactions('all')">Tất cả</button>
-            <button type="button" class="chip-btn" onclick="loadTransactions('expense')">Chi / Trả</button>
-            <button type="button" class="chip-btn" onclick="loadTransactions('income')">Nạp / Thu</button>
-            <button type="button" class="chip-btn" onclick="loadTransactions('week')">Tuần này</button>
-          </div>
-
-          <div id="transactions-list" class="transactions-list">
-            <!-- Danh sách giao dịch -->
-          </div>
-        </section>
-
       </div>
 
-      <!-- ================= SECTION: DEADLINE ================= -->
+      <!-- ================= TAB 3: DEADLINE ================= -->
       <div id="section-deadline" style="display: none;">
         <section class="card">
           <div class="filter-chips" id="deadline-tabs">
@@ -274,12 +292,20 @@
 
     <!-- Bottom Navigation Bar (Android App Style) -->
     <nav class="bottom-nav">
-      <button type="button" class="bottom-nav-btn active" id="nav-finance-btn" onclick="switchSection('finance')">
+      <button type="button" class="bottom-nav-btn active" id="nav-record-btn" onclick="switchSection('record')">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10"></circle>
+          <line x1="12" y1="8" x2="12" y2="16"></line>
+          <line x1="8" y1="12" x2="16" y2="12"></line>
+        </svg>
+        <span>Ghi chép</span>
+      </button>
+      <button type="button" class="bottom-nav-btn" id="nav-funds-btn" onclick="switchSection('funds')">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <rect x="2" y="5" width="20" height="14" rx="3"></rect>
           <line x1="2" y1="10" x2="22" y2="10"></line>
         </svg>
-        <span>Tài chính</span>
+        <span>Hủ tiền</span>
       </button>
       <button type="button" class="bottom-nav-btn" id="nav-deadline-btn" onclick="switchSection('deadline')">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
