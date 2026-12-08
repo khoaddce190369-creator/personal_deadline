@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vitien-pwa-v2';
+const CACHE_NAME = 'vitien-pwa-v3';
 const SHELL_ASSETS = [
   '/',
   '/index.html',
@@ -38,9 +38,9 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Shell assets: network-first để luôn lấy bản mới nhất, offline thì lấy cache
+  // Shell assets: network-first (no-cache) để luôn nhận bản deploy mới nhất
   event.respondWith(
-    fetch(req)
+    fetch(req, { cache: 'no-cache' })
       .then((res) => {
         if (res && res.status === 200 && url.origin === self.location.origin) {
           const clone = res.clone();
